@@ -1,0 +1,20 @@
+# Calculator type (3 = ES/ES PLUS, 4 = CLASSWIZ X, 5 = CLASSWIZ CWII)
+type:259
+
+# Rom file
+romfile:roms/romA27.bin
+flashfile:roms/gy344flash.bin
+
+# KB file
+kbFile:kb/fx5800p.txt
+
+# set to true if Emulator ROM
+emulator:false
+
+legacyKO:true
+
+# PD value (set to -1 for undefined)
+pd:0
+
+# emulator speed, set to -1 for unfixed tps
+tps:-1

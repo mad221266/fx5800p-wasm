@@ -1,0 +1,9 @@
+[submodule "tool8"]
+	path = tool8
+	url = https://github.com/pitust/tool8.git
+[submodule "u8_emu"]
+	path = u8_emu
+	url = https://github.com/gamingwithevets/u8_emu.git
+[submodule "pyu8disasx"]
+	path = pyu8disasx
+	url = https://github.com/gamingwithevets/pyu8disasx.git

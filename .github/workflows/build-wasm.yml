@@ -1,0 +1,26 @@
+name: Build FX-5800P WebAssembly
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'wasm-bridge/**'
+      - 'source/u8-emu-frontend/u8_emu/**'
+      - 'source/u8-emu-frontend/peripheral.c'
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+    container:
+      image: emscripten/emsdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build WebAssembly module
+        run: |
+          chmod +x wasm-bridge/build-wasm.sh
+          ./wasm-bridge/build-wasm.sh
+      - name: Upload WASM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fx5800p-wasm
+          path: |
+            fx5800p.js
+            fx5800p.wasm

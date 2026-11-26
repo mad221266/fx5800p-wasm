@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171b1d"><title>FX-5800P WASM-Test</title>
+<style>
+body{margin:0;background:#171b1d;color:#e8eeee;font:16px system-ui;padding:18px;max-width:620px;margin:auto}
+h1{font-size:22px}.lcd{background:#b8c6a4;border:7px solid #080d0b;border-radius:8px;padding:12px}
+canvas{width:100%;height:auto;image-rendering:pixelated;display:block}
+button{padding:12px;border-radius:8px;border:1px solid #687276;background:#343d40;color:white;margin:5px 5px 5px 0}
+pre{white-space:pre-wrap;background:#222a2c;padding:12px;border-radius:8px}
+.small{color:#aeb9b9;font-size:13px}
+</style>
+<h1>FX-5800P – WASM-Kerntest</h1>
+<p id="status">Lade WebAssembly-Engine …</p>
+<div class="lcd"><canvas id="lcd" width="96" height="32"></canvas></div>
+<p><button id="step">CPU 12.000 Schritte</button><button id="reset">Reset</button></p>
+<pre id="regs">CPU-Register: –</pre>
+<p class="small">Dies ist eine technische Testseite für den portierten Kern. Die Tastaturmatrix ist noch nicht mit den beschrifteten Casio-Tasten verbunden. Der Display-Puffer ist 96 × 32 Pixel groß; das LCD-Layout und die Matrix-Zuordnung müssen noch validiert werden.</p>
+<script type="module">
+import {createFx5800P} from "./wasm-bridge/wasm-engine.js";
+const status=document.querySelector("#status"), canvas=document.querySelector("#lcd"), ctx=canvas.getContext("2d"), regs=document.querySelector("#regs");
+let emu;
+try{
+ emu=await createFx5800P();
+ status.textContent="WebAssembly-Kern initialisiert.";
+ function draw(){const p=emu.readLCD(),im=ctx.createImageData(96,32);for(let i=0;i<p.length;i++){const v=p[i]?24:184;im.data[i*4]=v;im.data[i*4+1]=p[i]?34:198;im.data[i*4+2]=p[i]?26:164;im.data[i*4+3]=255;}ctx.putImageData(im,0,0);const r=emu.getRegisters();regs.textContent=`PC: ${r.pc.toString(16).toUpperCase().padStart(4,"0")}H\\nCSR: ${r.csr}\\nDSR: ${r.dsr}`;}
+ draw();
+ document.querySelector("#step").onclick=()=>{emu.step(12000);draw();};
+ document.querySelector("#reset").onclick=()=>{emu.reset();draw();};
+}catch(e){status.textContent="Engine noch nicht gebaut: "+e.message;status.style.color="#ffb6a8";}
+</script></html>
