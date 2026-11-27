@@ -1,26 +1,61 @@
-name: Build FX-5800P WebAssembly
+
+name: Build and Deploy FX-5800P
+
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
+      - 'index.html'
+      - 'manifest.webmanifest'
+      - 'assets/**'
       - 'wasm-bridge/**'
       - 'source/u8-emu-frontend/u8_emu/**'
       - 'source/u8-emu-frontend/peripheral.c'
+      - '.github/workflows/build-wasm.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
-  build-wasm:
+  build:
     runs-on: ubuntu-latest
     container:
       image: emscripten/emsdk:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build WebAssembly module
+
+      - name: Build WebAssembly
         run: |
           chmod +x wasm-bridge/build-wasm.sh
           ./wasm-bridge/build-wasm.sh
-      - name: Upload WASM artifacts
-        uses: actions/upload-artifact@v4
+
+      - name: Prepare website
+        run: |
+          mkdir -p _site
+          cp index.html manifest.webmanifest _site/
+          cp -r assets wasm-bridge _site/
+          cp fx5800p.js fx5800p.wasm _site/
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: fx5800p-wasm
-          path: |
-            fx5800p.js
-            fx5800p.wasm
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
