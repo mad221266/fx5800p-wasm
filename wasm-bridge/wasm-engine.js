@@ -1,5 +1,5 @@
 export async function createFx5800P({ romUrl = "./assets/romA27.bin", flashUrl = "./assets/gy344flash.bin" } = {}) {
-  const { default: createModule } = await import("./fx5800p.js");
+  const { default: createModule } = await import("../fx5800p.js");
   const Module = await createModule();
   const [romResponse, flashResponse] = await Promise.all([fetch(romUrl), fetch(flashUrl)]);
   if (!romResponse.ok || !flashResponse.ok) throw new Error("ROM-/Flash-Datei konnte nicht geladen werden.");
