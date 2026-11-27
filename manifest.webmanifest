@@ -1,0 +1,8 @@
+{
+  "name": "CASIO FX-5800P Emulator-Test",
+  "short_name": "FX-5800P",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#171b1d",
+  "theme_color": "#171b1d"
+}
