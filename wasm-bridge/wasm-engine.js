@@ -26,7 +26,12 @@ export async function createFx5800P({ romUrl = "./assets/romA27.bin", flashUrl =
     reset() { Module._fx_reset(); },
     readLCD() { return Module.HEAPU8.slice(lcdPtr, lcdPtr + width * height); },
     getRegisters() {
-      return { pc: Module._fx_pc(), csr: Module._fx_csr(), dsr: Module._fx_dsr() };
+      return {
+       pc: Module._fx_pc(),
+       csr: Module._fx_csr(),
+       dsr: Module._fx_dsr(),
+       lcdWrites: getLCDWrites()
+     };
     },
     saveFlash() {
       const ptr = Module._fx_flash_ptr(), size = Module._fx_flash_size();
