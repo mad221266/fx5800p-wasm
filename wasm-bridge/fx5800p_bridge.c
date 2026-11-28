@@ -21,6 +21,7 @@ static struct config cfg;
 static struct u8_core core;
 static uint8_t *rom_buf, *flash_buf;
 static uint8_t lcd[32][96];
+static uint32_t lcd_write_count;
 static bool pressed[8][8];
 
 static uint8_t write_dsr(uint16_t addr, uint8_t value) { (void)addr; core.regs.dsr=value; return value; }
@@ -30,6 +31,7 @@ static uint8_t keep_four(uint16_t addr, uint8_t value) { (void)addr; (void)value
 static uint8_t screen_write(uint16_t addr, uint8_t value) {
     unsigned rel=(unsigned)addr-0x800u, y=rel/0x10u, byte_x=rel%0x10u;
     if (y<32 && byte_x<12) {
+        lcd_write_count++;
         unsigned x=byte_x*8u;
         for (unsigned b=0;b<8;++b) lcd[y][x+b]=(value&(1u<<(7u-b)))?3:0;
     }
@@ -78,6 +80,7 @@ void fx_key_matrix(uint32_t ki, uint32_t ko, int down) {
 void fx_reset(void) { if (rom_buf && flash_buf) { u8_reset(&core); memset(lcd,0,sizeof(lcd)); } }
 uint8_t *fx_lcd_ptr(void) { return &lcd[0][0]; }
 uint32_t fx_lcd_width(void) { return 96; }
+uint32_t fx_lcd_writes(void) { return lcd_write_count; }
 uint32_t fx_lcd_height(void) { return 32; }
 uint32_t fx_pc(void) { return core.regs.pc; }
 uint32_t fx_csr(void) { return core.regs.csr; }
