@@ -6,6 +6,6 @@
 import {createFx5800P} from "./wasm-bridge/wasm-engine.js";
 const status=document.querySelector("#status"),canvas=document.querySelector("#lcd"),ctx=canvas.getContext("2d"),regs=document.querySelector("#regs"),step=document.querySelector("#step"),reset=document.querySelector("#reset");let emu;
 function draw(){const p=emu.readLCD(),im=ctx.createImageData(96,32);for(let i=0;i<p.length;i++){const on=p[i]!==0;im.data[i*4]=on?24:184;im.data[i*4+1]=on?34:198;im.data[i*4+2]=on?26:164;im.data[i*4+3]=255;}ctx.putImageData(im,0,0);const r=emu.getRegisters();regs.textContent="PC: "+r.pc.toString(16).toUpperCase().padStart(4,"0")+"H\nCSR: "+r.csr+"\nDSR: "+r.dsr+"\nLCD-Schreibzugriffe: "+r.lcdWrites
-+"\nLCD-Bytes: "+r.lcdBytes.map(v => v.toString(16).toUpperCase().padStart(2,"0")).join(" ");}
++"\nLCD-Bytes:\n"+r.lcdBytes.map((v,i) => v.toString(16).toUpperCase().padStart(2,"0") + ((i % 12 === 11) ? "\n" : " ")).join("");}
 try{emu=await createFx5800P();status.textContent="WebAssembly-Kern initialisiert.";step.disabled=false;reset.disabled=false;draw();step.onclick=()=>{emu.step(12000);draw();};reset.onclick=()=>{emu.reset();draw();};}catch(e){status.textContent="Ladefehler: "+e.message;status.style.color="#ffb6a8";}
 </script></body></html>
