@@ -48,7 +48,7 @@ static uint8_t screen_write(uint16_t addr, uint8_t value) {
     if (y<32 && byte_x<12) {
         lcd_write_count++;
         unsigned x=byte_x*8u;
-        for (unsigned b=0;b<8;++b) lcd[y][x+b]=(value&(1u<<(7u-b)))?3:0;
+        for (unsigned b=0;b<8;++b) lcd_sfr[y][x+b]=(value&(1u<<(7u-b)))?3:0;
     }
     return value;
 }
