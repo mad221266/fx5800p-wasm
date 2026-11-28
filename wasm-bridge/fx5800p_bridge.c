@@ -84,8 +84,14 @@ int fx_init(uint8_t *rom, uint32_t rom_len, uint8_t *flash, uint32_t flash_len) 
     return 0;
 }
 void fx_step(uint32_t count) {
-    if (count>2000000u) count=2000000u;
-    for (uint32_t i=0;i<count;++i) { core_step(&cfg,&core); update_keyboard(); }
+    if (count > 2000000u) count = 2000000u;
+
+    for (uint32_t i = 0; i < count; ++i) {
+        core_step(&cfg, &core);
+        update_keyboard();
+    }
+
+    refresh_lcd_from_ram();
 }
 void fx_key_matrix(uint32_t ki, uint32_t ko, int down) {
     if (ki>7 || ko>7) return;
