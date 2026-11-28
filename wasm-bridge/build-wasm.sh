@@ -18,7 +18,7 @@ emcc "$ROOT"/u8_emu/src/core/*.c \
      -sENVIRONMENT=web \
      -sALLOW_MEMORY_GROWTH=1 \
      -sINITIAL_MEMORY=33554432 \
-     -sEXPORTED_FUNCTIONS='["_malloc","_free","_fx_init","_fx_step","_fx_key_matrix","_fx_reset","_fx_lcd_ptr","_fx_lcd_width","_fx_lcd_height","_fx_pc","_fx_csr","_fx_dsr","_fx_read_sfr","_fx_flash_size","_fx_flash_ptr"]' \
+     -sEXPORTED_FUNCTIONS='["_malloc","_free","_fx_init","_fx_step","_fx_key_matrix","_fx_reset","_fx_lcd_ptr","_fx_lcd_width","_fx_lcd_height","_fx_lcd_writes","_fx_pc","_fx_csr","_fx_dsr","_fx_read_sfr","_fx_flash_size","_fx_flash_ptr"]' \
      -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPU8"]' \
      -o "$OUT/fx5800p.js"
 echo "WASM-Dateien erstellt: $OUT/fx5800p.js und $OUT/fx5800p.wasm"
