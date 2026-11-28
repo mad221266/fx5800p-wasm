@@ -22,6 +22,20 @@ static struct u8_core core;
 static uint8_t *rom_buf, *flash_buf;
 static uint8_t lcd[32][96];
 static uint32_t lcd_write_count;
+static void refresh_lcd_from_ram(void) {
+    if (!cfg.ram) return;
+
+    for (unsigned y = 0; y < 32; ++y) {
+        for (unsigned byte_x = 0; byte_x < 12; ++byte_x) {
+            uint8_t value = cfg.ram[0xe0 + y * 0x10 + byte_x];
+
+            for (unsigned b = 0; b < 8; ++b) {
+                lcd[y][byte_x * 8 + b] =
+                    (value & (1u << (7u - b))) ? 3 : 0;
+            }
+        }
+    }
+}
 static bool pressed[8][8];
 
 static uint8_t write_dsr(uint16_t addr, uint8_t value) { (void)addr; core.regs.dsr=value; return value; }
