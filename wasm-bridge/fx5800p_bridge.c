@@ -70,7 +70,7 @@ int fx_init(uint8_t *rom, uint32_t rom_len, uint8_t *flash, uint32_t flash_len) 
     if (!rom_buf || !flash_buf) return -2;
     memset(rom_buf,0x00,0x80000); memcpy(rom_buf,rom,rom_len);
     memset(flash_buf,0x00,0x80000); memcpy(flash_buf,flash,flash_len);
-    memset(&cfg,0,sizeof(cfg)); memset(&core,0,sizeof(core)); memset(lcd,0,sizeof(lcd)); memset(pressed,0,sizeof(pressed));
+    memset(&cfg,0,sizeof(cfg)); memset(&core,0,sizeof(core)); memset(lcd,0,sizeof(lcd)); memset(lcd_sfr,0,sizeof(lcd_sfr)); memset(pressed,0,sizeof(pressed));
     lcd_write_count = 0;
     cfg.hwid=2; cfg.real_hw=false; cfg.ko_mode=false; cfg.sample=false; cfg.is_5800p=true; cfg.pd_value=0;
     setup_mcu(&cfg,&core,rom_buf,flash_buf,0x8000,0x7000);
