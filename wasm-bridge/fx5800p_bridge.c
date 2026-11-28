@@ -102,6 +102,14 @@ uint32_t fx_lcd_byte(uint32_t index) {
 
     return cfg.ram[0xe0 + row * 0x10 + col];
 }
+uint32_t fx_lcd_sfr_pixel(uint32_t index) {
+    if (index >= 32u * 96u) return 0;
+
+    unsigned row = index / 96u;
+    unsigned col = index % 96u;
+
+    return lcd_sfr[row][col];
+}
 void fx_key_matrix(uint32_t ki, uint32_t ko, int down) {
     if (ki>7 || ko>7) return;
     pressed[ki][ko]=down?true:false;
