@@ -36,6 +36,7 @@ export async function createFx5800P({ romUrl = "./assets/romA27.bin", flashUrl =
        dsr: Module._fx_dsr(),
        lcdWrites: getLCDWrites(),
        lcdBytes: getLCDBytes()
+       lcdSfrPixels: getLCDSfrPixels() 
      };
     },
     saveFlash() {
