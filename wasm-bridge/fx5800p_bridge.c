@@ -94,8 +94,12 @@ void fx_step(uint32_t count) {
     refresh_lcd_from_ram();
 }
 uint32_t fx_lcd_byte(uint32_t index) {
-    if (!cfg.ram || index >= 12) return 0;
-    return cfg.ram[0xe0 + index];
+    if (!cfg.ram || index >= 384) return 0;
+
+    unsigned row = index / 12;
+    unsigned col = index % 12;
+
+    return cfg.ram[0xe0 + row * 0x10 + col];
 }
 void fx_key_matrix(uint32_t ki, uint32_t ko, int down) {
     if (ki>7 || ko>7) return;
