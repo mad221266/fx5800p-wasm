@@ -48,22 +48,6 @@ static void clear_lcd_diagnostics(void) {
     sfr_max_value = 0;
 }
 
-static void refresh_lcd_from_ram(void) {
-    if (!cfg.ram) return;
-
-    for (unsigned y = 0; y < 32; ++y) {
-        for (unsigned byte_x = 0; byte_x < 12; ++byte_x) {
-            uint8_t value =
-                cfg.ram[0xe0 + y * 0x10 + byte_x];
-
-            for (unsigned b = 0; b < 8; ++b) {
-                lcd[y][byte_x * 8 + b] =
-                    (value & (1u << (7u - b))) ? 3 : 0;
-            }
-        }
-    }
-}
-
 static uint8_t write_dsr(uint16_t addr, uint8_t value) {
     (void)addr;
     core.regs.dsr = value;
@@ -108,8 +92,11 @@ static uint8_t screen_write(uint16_t addr, uint8_t value) {
         unsigned x = byte_x * 8u;
 
         for (unsigned b = 0; b < 8; ++b) {
-            lcd_sfr[y][x + b] =
+            uint8_t pixel =
                 (value & (1u << (7u - b))) ? 3 : 0;
+
+            lcd[y][x + b] = pixel;
+            lcd_sfr[y][x + b] = pixel;
         }
     }
 
@@ -219,17 +206,23 @@ void fx_step(uint32_t count) {
         core_step(&cfg, &core);
         update_keyboard();
     }
-
-    refresh_lcd_from_ram();
 }
 
 uint32_t fx_lcd_byte(uint32_t index) {
-    if (!cfg.ram || index >= 384) return 0;
+    if (index >= 384) return 0;
 
     unsigned row = index / 12;
     unsigned col = index % 12;
 
-    return cfg.ram[0xe0 + row * 0x10 + col];
+    uint32_t value = 0;
+
+    for (unsigned b = 0; b < 8; ++b) {
+        if (lcd[row][col * 8 + b]) {
+            value |= 1u << (7u - b);
+        }
+    }
+
+    return value;
 }
 
 uint32_t fx_lcd_sfr_pixel(uint32_t index) {
