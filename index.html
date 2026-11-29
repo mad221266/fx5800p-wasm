@@ -109,6 +109,9 @@ function draw() {
 
   regs.textContent =
     "PC: " + r.pc.toString(16).toUpperCase().padStart(4, "0") + "H\n" +
+    "Nächster Befehl: " +
+    r.nextInstruction.toString(16).toUpperCase().padStart(4, "0") +
+    "H\n" +
     "CSR: " + r.csr + "\n" +
     "DSR: " + r.dsr + "\n" +
     "\nDisplay-Steuerregister:\n" +
