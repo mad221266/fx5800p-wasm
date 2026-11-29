@@ -6,7 +6,6 @@
 #include "u8_emu/src/core/core.h"
 #include "u8_emu/src/core/mem.h"
 
-/* Keep in sync with struct config in peripheral.c. */
 struct config {
     int hwid;
     bool real_hw, ko_mode, sample, is_5800p;
@@ -132,6 +131,15 @@ static void update_keyboard(void) {
     cfg.sfr[0x40] = ki;
 }
 
+/* FX-5800P reset sequence from the original emulator. */
+static void reset_fx_core(void) {
+    u8_reset(&core);
+    write_mem_data(&core, 4, 0x7ffe, 2, 0x44ff);
+    memset(pressed, 0, sizeof(pressed));
+    update_keyboard();
+    clear_lcd_diagnostics();
+}
+
 int fx_init(
     uint8_t *rom,
     uint32_t rom_len,
@@ -197,7 +205,7 @@ int fx_init(
         }
     }
 
-    u8_reset(&core);
+    reset_fx_core();
 
     return 0;
 }
@@ -256,8 +264,7 @@ void fx_key_matrix(uint32_t ki, uint32_t ko, int down) {
 
 void fx_reset(void) {
     if (rom_buf && flash_buf) {
-        u8_reset(&core);
-        clear_lcd_diagnostics();
+        reset_fx_core();
     }
 }
 
