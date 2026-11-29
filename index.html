@@ -8,30 +8,71 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FX-5800P">
 <link rel="manifest" href="./manifest.webmanifest">
-<title>FX-5800P – Emulator-Test</title>
+<title>CASIO FX-5800P</title>
+
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:#171b1d;color:#e8eeee;font:16px system-ui;padding:20px;max-width:620px;margin:auto}
+body{
+  margin:0;
+  padding:20px;
+  max-width:620px;
+  margin-inline:auto;
+  background:#171b1d;
+  color:#e8eeee;
+  font:16px system-ui
+}
 h1{font-size:22px}
-.lcd{background:#b8c6a4;border:7px solid #080d0b;border-radius:9px;padding:12px;margin:18px 0}
-canvas{width:100%;height:auto;image-rendering:pixelated;display:block}
-button{padding:13px 17px;border-radius:9px;border:1px solid #687276;background:#343d40;color:white;font-size:16px;margin:5px}
-pre{white-space:pre-wrap;background:#222a2c;padding:12px;border-radius:8px}
+.lcd{
+  background:#b8c6a4;
+  border:7px solid #080d0b;
+  border-radius:9px;
+  padding:12px;
+  margin:18px 0
+}
+canvas{
+  display:block;
+  width:100%;
+  height:auto;
+  image-rendering:pixelated
+}
+#statusBar{margin-bottom:0}
+#lcd{margin-top:0}
+button{
+  padding:13px 17px;
+  border-radius:9px;
+  border:1px solid #687276;
+  background:#343d40;
+  color:white;
+  font-size:16px;
+  margin:5px
+}
+pre{
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  background:#222a2c;
+  padding:12px;
+  border-radius:8px
+}
 .small{color:#aeb9b9;font-size:13px}
 </style>
 </head>
+
 <body>
 <h1>CASIO FX-5800P</h1>
 <p id="status">WebAssembly wird geladen …</p>
 
 <div class="lcd">
-  <canvas id="lcd" width="96" height="32" aria-label="RAM-LCD"></canvas>
+  <canvas id="statusBar" width="96" height="1"
+          aria-label="Display-Statuszeile"></canvas>
+  <canvas id="lcd" width="96" height="31"
+          aria-label="FX-5800P-Display"></canvas>
 </div>
 
-<p>SFR-LCD-Diagnose:</p>
+<p class="small">RAM-Diagnosebild:</p>
 <div class="lcd">
-  <canvas id="lcdSfr" width="96" height="32" aria-label="SFR-LCD"></canvas>
+  <canvas id="ramLcd" width="96" height="32"
+          aria-label="RAM-Diagnose"></canvas>
 </div>
 
 <button id="step" disabled>CPU-Schritte</button>
@@ -40,67 +81,72 @@ pre{white-space:pre-wrap;background:#222a2c;padding:12px;border-radius:8px}
 <pre id="regs">CPU-Register: –</pre>
 
 <p class="small">
-Technischer Portierungstest. Tastaturmatrix, LCD-Segmentdarstellung
-und vollständiges Startverhalten sind noch nicht validiert.
-Dies ist noch keine fertige FX-5800P-Emulation.
+Technischer Portierungstest. Die vollständige Emulation,
+Tastatursteuerung und LCD-Darstellung sind noch nicht validiert.
 </p>
 
 <script type="module">
 import {createFx5800P} from "./wasm-bridge/wasm-engine.js";
 
 const status = document.querySelector("#status");
+const statusCanvas = document.querySelector("#statusBar");
+const statusCtx = statusCanvas.getContext("2d");
+
 const canvas = document.querySelector("#lcd");
 const ctx = canvas.getContext("2d");
-const canvasSfr = document.querySelector("#lcdSfr");
-const ctxSfr = canvasSfr.getContext("2d");
+
+const ramCanvas = document.querySelector("#ramLcd");
+const ramCtx = ramCanvas.getContext("2d");
+
 const regs = document.querySelector("#regs");
 const step = document.querySelector("#step");
 const reset = document.querySelector("#reset");
 
 let emu;
 
-function draw() {
-  const pixels = emu.readLCD();
-  const image = ctx.createImageData(96, 32);
+function paintPixels(context, pixels, width, height, offset=0) {
+  const image = context.createImageData(width, height);
 
-  for (let i = 0; i < pixels.length; i++) {
-    const on = pixels[i] !== 0;
+  for (let i = 0; i < width * height; i++) {
+    const on = pixels[offset + i] !== 0;
+
     image.data[i * 4] = on ? 24 : 184;
     image.data[i * 4 + 1] = on ? 34 : 198;
     image.data[i * 4 + 2] = on ? 26 : 164;
     image.data[i * 4 + 3] = 255;
   }
 
-  ctx.putImageData(image, 0, 0);
+  context.putImageData(image, 0, 0);
+}
 
+function draw() {
   const r = emu.getRegisters();
-  const sfrImage = ctxSfr.createImageData(96, 32);
 
-  for (let i = 0; i < r.lcdSfrPixels.length; i++) {
-    const on = r.lcdSfrPixels[i] !== 0;
-    sfrImage.data[i * 4] = on ? 24 : 184;
-    sfrImage.data[i * 4 + 1] = on ? 34 : 198;
-    sfrImage.data[i * 4 + 2] = on ? 26 : 164;
-    sfrImage.data[i * 4 + 3] = 255;
-  }
+  // Original FX-5800P-Aufteilung:
+  // Zeile 0 = Statuszeile
+  // Zeilen 1 bis 31 = eigentliche Anzeige
+  paintPixels(statusCtx, r.lcdSfrPixels, 96, 1, 0);
+  paintPixels(ctx, r.lcdSfrPixels, 96, 31, 96);
 
-  ctxSfr.putImageData(sfrImage, 0, 0);
+  // RAM-Daten separat als Diagnosebild anzeigen.
+  const ramPixels = emu.readLCD();
+  paintPixels(ramCtx, ramPixels, 96, 32);
 
   regs.textContent =
     "PC: " + r.pc.toString(16).toUpperCase().padStart(4, "0") + "H\n" +
     "CSR: " + r.csr + "\n" +
     "DSR: " + r.dsr + "\n" +
     "\nDisplay-Steuerregister:\n" +
-    "SFR 30H: " + r.sfr30 + " (0x" + r.sfr30.toString(16).toUpperCase() + ")\n" +
-    "SFR 31H: " + r.sfr31 + " (0x" + r.sfr31.toString(16).toUpperCase() + ")\n" +
-    "SFR 32H: " + r.sfr32 + " (0x" + r.sfr32.toString(16).toUpperCase() + ")\n" +
-    "SFR 33H: " + r.sfr33 + " (0x" + r.sfr33.toString(16).toUpperCase() + ")\n" +
+    "SFR 30H: " + r.sfr30 + "\n" +
+    "SFR 31H: " + r.sfr31 + "\n" +
+    "SFR 32H: " + r.sfr32 + "\n" +
+    "SFR 33H: " + r.sfr33 + "\n" +
     "\nLCD-Schreibzugriffe: " + r.lcdWrites + "\n" +
     "SFR-Schreibzugriffe: " + r.sfrWrites + "\n" +
     "Größter SFR-Schreibwert: " + r.sfrMaxValue +
     " (0x" + r.sfrMaxValue.toString(16).toUpperCase() + ")\n" +
     "Aktive SFR-Pixel: " + r.sfrActivePixels + "\n" +
-    "LCD-Bytes:\n" +
+    "\nLCD-Bytes:\n" +
     r.lcdBytes.map((v, i) =>
       v.toString(16).toUpperCase().padStart(2, "0") +
       ((i % 12 === 11) ? "\n" : " ")
