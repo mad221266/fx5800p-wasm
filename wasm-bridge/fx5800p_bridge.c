@@ -122,6 +122,7 @@ void fx_reset(void) { if (rom_buf && flash_buf) { u8_reset(&core); memset(lcd,0,
 uint8_t *fx_lcd_ptr(void) { return &lcd[0][0]; }
 uint32_t fx_lcd_width(void) { return 96; }
 uint32_t fx_lcd_writes(void) { return lcd_write_count; }
+uint32_t fx_sfr_writes(void) { return sfr_write_count; }
 uint32_t fx_lcd_height(void) { return 32; }
 uint32_t fx_pc(void) { return core.regs.pc; }
 uint32_t fx_csr(void) { return core.regs.csr; }
