@@ -23,6 +23,7 @@ export async function createFx5800P({ romUrl = "./assets/romA27.bin", flashUrl =
     Array.from({ length: 384 }, (_, i) => Module._fx_lcd_byte(i));
   const getLCDSfrPixels = () =>
     Array.from({ length: 3072 }, (_, i) => Module._fx_lcd_sfr_pixel(i));
+  const getSfrActivePixels = () => Module._fx_lcd_sfr_active_pixels();
   return {
     module: Module,
     step(cycles = 12000) { Module._fx_step(cycles); },
