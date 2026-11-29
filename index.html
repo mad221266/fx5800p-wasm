@@ -16,7 +16,7 @@ for (let i = 0; i < sfr.length; i++) {
     sfrImage.data[i*4+3] = 255;
 }
 
-ctxSfr.putImageData(sfrImage,0,0);const r=emu.getRegisters();console.log("Anzahl LCD-Bytes:", r.lcdBytes.length);regs.textContent="PC: "+r.pc.toString(16).toUpperCase().padStart(4,"0")+"H\nCSR: "+r.csr+"\nDSR: "+r.dsr+"\nLCD-Schreibzugriffe: "+r.lcdWrites
+ctxSfr.putImageData(sfrImage,0,0);const r=emu.getRegisters();console.log("Anzahl LCD-Bytes:", r.lcdBytes.length);regs.textContent="PC: "+r.pc.toString(16).toUpperCase().padStart(4,"0")+"H\nCSR: "+r.csr+"\nDSR: "+r.dsr+"\nLCD-Schreibzugriffe: "+r.lcdWrites+"\nSFR-Schreibzugriffe: "+r.sfrWrites
 +"\nLCD-Bytes:\n"+r.lcdBytes.map((v,i) => v.toString(16).toUpperCase().padStart(2,"0") + ((i % 12 === 11) ? "\n" : " ")).join("");}
 try{emu=await createFx5800P();status.textContent="WebAssembly-Kern initialisiert.";step.disabled=false;reset.disabled=false;draw();step.onclick=()=>{emu.step(12000);draw();};reset.onclick=()=>{emu.reset();draw();};}catch(e){status.textContent="Ladefehler: "+e.message;status.style.color="#ffb6a8";}
 </script></body></html>
