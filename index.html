@@ -54,7 +54,7 @@ pre{
   <canvas id="ramLcd" width="96" height="32"></canvas>
 </div>
 
-<button id="step" disabled>CPU-Schritte</button>
+<button id="step" disabled>Einzelschritt</button>
 <button id="reset" disabled>Reset</button>
 
 <pre id="regs">CPU-Register: –</pre>
@@ -145,7 +145,7 @@ try {
   draw();
 
   step.onclick = () => {
-    emu.step(12000);
+    emu.step(1);
     draw();
   };
 
