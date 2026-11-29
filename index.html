@@ -1,22 +1,98 @@
+
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#171b1d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="FX-5800P"><link rel="manifest" href="./manifest.webmanifest"><title>FX-5800P – Emulator-Test</title>
-<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#171b1d;color:#e8eeee;font:16px system-ui;padding:20px;max-width:620px;margin:auto}h1{font-size:22px}.lcd{background:#b8c6a4;border:7px solid #080d0b;border-radius:9px;padding:12px;margin:18px 0}canvas{width:100%;height:auto;image-rendering:pixelated;display:block}button{padding:13px 17px;border-radius:9px;border:1px solid #687276;background:#343d40;color:white;font-size:16px;margin:5px}pre{white-space:pre-wrap;background:#222a2c;padding:12px;border-radius:8px}.small{color:#aeb9b9;font-size:13px}</style></head>
-<body><h1>CASIO FX-5800P</h1><p id="status">WebAssembly wird geladen …</p><div class="lcd">   <canvas id="lcd" width="96" height="32" aria-label="RAM-LCD"></canvas> </div> <p>SFR-LCD-Diagnose:</p> <div class="lcd">   <canvas id="lcdSfr" width="96" height="32" aria-label="SFR-LCD"></canvas> </div><button id="step" disabled>CPU-Schritte</button><button id="reset" disabled>Reset</button><pre id="regs">CPU-Register: –</pre><p class="small">Technischer Portierungstest. Tastaturmatrix, LCD-Segmentdarstellung und vollständiges Startverhalten sind noch nicht validiert. Dies ist noch keine fertige FX-5800P-Emulation.</p>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171b1d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FX-5800P">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>FX-5800P – Emulator-Test</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#171b1d;color:#e8eeee;font:16px system-ui;padding:20px;max-width:620px;margin:auto}
+h1{font-size:22px}
+.lcd{background:#b8c6a4;border:7px solid #080d0b;border-radius:9px;padding:12px;margin:18px 0}
+canvas{width:100%;height:auto;image-rendering:pixelated;display:block}
+button{padding:13px 17px;border-radius:9px;border:1px solid #687276;background:#343d40;color:white;font-size:16px;margin:5px}
+pre{white-space:pre-wrap;background:#222a2c;padding:12px;border-radius:8px}
+.small{color:#aeb9b9;font-size:13px}
+</style>
+</head>
+<body>
+<h1>CASIO FX-5800P</h1>
+<p id="status">WebAssembly wird geladen …</p>
+<div class="lcd"><canvas id="lcd" width="96" height="32" aria-label="RAM-LCD"></canvas></div>
+<p>SFR-LCD-Diagnose:</p>
+<div class="lcd"><canvas id="lcdSfr" width="96" height="32" aria-label="SFR-LCD"></canvas></div>
+<button id="step" disabled>CPU-Schritte</button>
+<button id="reset" disabled>Reset</button>
+<pre id="regs">CPU-Register: –</pre>
+<p class="small">Technischer Portierungstest. Tastaturmatrix, LCD-Segmentdarstellung und vollständiges Startverhalten sind noch nicht validiert. Dies ist noch keine fertige FX-5800P-Emulation.</p>
 <script type="module">
 import {createFx5800P} from "./wasm-bridge/wasm-engine.js";
-const status=document.querySelector("#status"),canvas=document.querySelector("#lcd"),ctx=canvas.getContext("2d"),canvasSfr=document.querySelector("#lcdSfr"),ctxSfr=canvasSfr.getContext("2d"),regs=document.querySelector("#regs"),step=document.querySelector("#step"),reset=document.querySelector("#reset");let emu;
-function draw(){const p=emu.readLCD(),im=ctx.createImageData(96,32);for(let i=0;i<p.length;i++){const on=p[i]!==0;im.data[i*4]=on?24:184;im.data[i*4+1]=on?34:198;im.data[i*4+2]=on?26:164;im.data[i*4+3]=255;}ctx.putImageData(im,0,0);const sfr = emu.getRegisters().lcdSfrPixels;
-const sfrImage = ctxSfr.createImageData(96,32);
 
-for (let i = 0; i < sfr.length; i++) {
-    const on = sfr[i] !== 0;
-    sfrImage.data[i*4] = on ? 24 : 184;
-    sfrImage.data[i*4+1] = on ? 34 : 198;
-    sfrImage.data[i*4+2] = on ? 26 : 164;
-    sfrImage.data[i*4+3] = 255;
+const status = document.querySelector("#status");
+const canvas = document.querySelector("#lcd");
+const ctx = canvas.getContext("2d");
+const canvasSfr = document.querySelector("#lcdSfr");
+const ctxSfr = canvasSfr.getContext("2d");
+const regs = document.querySelector("#regs");
+const step = document.querySelector("#step");
+const reset = document.querySelector("#reset");
+let emu;
+
+function draw() {
+  const pixels = emu.readLCD();
+  const image = ctx.createImageData(96, 32);
+  for (let i = 0; i < pixels.length; i++) {
+    const on = pixels[i] !== 0;
+    image.data[i * 4] = on ? 24 : 184;
+    image.data[i * 4 + 1] = on ? 34 : 198;
+    image.data[i * 4 + 2] = on ? 26 : 164;
+    image.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+
+  const r = emu.getRegisters();
+  const sfrImage = ctxSfr.createImageData(96, 32);
+  for (let i = 0; i < r.lcdSfrPixels.length; i++) {
+    const on = r.lcdSfrPixels[i] !== 0;
+    sfrImage.data[i * 4] = on ? 24 : 184;
+    sfrImage.data[i * 4 + 1] = on ? 34 : 198;
+    sfrImage.data[i * 4 + 2] = on ? 26 : 164;
+    sfrImage.data[i * 4 + 3] = 255;
+  }
+  ctxSfr.putImageData(sfrImage, 0, 0);
+
+  regs.textContent =
+    "PC: " + r.pc.toString(16).toUpperCase().padStart(4, "0") + "H\n" +
+    "CSR: " + r.csr + "\n" +
+    "DSR: " + r.dsr + "\n" +
+    "LCD-Schreibzugriffe: " + r.lcdWrites + "\n" +
+    "SFR-Schreibzugriffe: " + r.sfrWrites + "\n" +
+    "Größter SFR-Schreibwert: " + r.sfrMaxValue + " (0x" + r.sfrMaxValue.toString(16).toUpperCase() + ")\n" +
+    "Aktive SFR-Pixel: " + r.sfrActivePixels + "\n" +
+    "LCD-Bytes:\n" +
+    r.lcdBytes.map((v, i) =>
+      v.toString(16).toUpperCase().padStart(2, "0") + ((i % 12 === 11) ? "\n" : " ")
+    ).join("");
 }
 
-ctxSfr.putImageData(sfrImage,0,0);const r=emu.getRegisters();console.log("Anzahl LCD-Bytes:", r.lcdBytes.length);regs.textContent="PC: "+r.pc.toString(16).toUpperCase().padStart(4,"0")+"H\nCSR: "+r.csr+"\nDSR: "+r.dsr+"\nLCD-Schreibzugriffe: "+r.lcdWrites+"\nSFR-Schreibzugriffe: "+r.sfrWrites+"\nAktive SFR-Pixel: "+r.sfrActivePixels
-+"\nLCD-Bytes:\n"+r.lcdBytes.map((v,i) => v.toString(16).toUpperCase().padStart(2,"0") + ((i % 12 === 11) ? "\n" : " ")).join("");}
-try{emu=await createFx5800P();status.textContent="WebAssembly-Kern initialisiert.";step.disabled=false;reset.disabled=false;draw();step.onclick=()=>{emu.step(12000);draw();};reset.onclick=()=>{emu.reset();draw();};}catch(e){status.textContent="Ladefehler: "+e.message;status.style.color="#ffb6a8";}
-</script></body></html>
+try {
+  emu = await createFx5800P();
+  status.textContent = "WebAssembly-Kern initialisiert.";
+  step.disabled = false;
+  reset.disabled = false;
+  draw();
+  step.onclick = () => { emu.step(12000); draw(); };
+  reset.onclick = () => { emu.reset(); draw(); };
+} catch (error) {
+  status.textContent = "Ladefehler: " + error.message;
+  status.style.color = "#ffb6a8";
+}
+</script>
+</body>
+</html>
