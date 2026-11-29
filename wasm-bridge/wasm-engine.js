@@ -77,6 +77,7 @@ export async function createFx5800P({
     getRegisters() {
       return {
         pc: Module._fx_pc(),
+        nextInstruction: Module._fx_next_instruction(),
         csr: Module._fx_csr(),
         dsr: Module._fx_dsr(),
 
