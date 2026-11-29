@@ -82,6 +82,16 @@ static uint8_t keep_four(uint16_t addr, uint8_t value) {
     return 4;
 }
 
+static uint8_t mask_3_bits(uint16_t addr, uint8_t value) {
+    (void)addr;
+    return value & 0x07;
+}
+
+static uint8_t mask_5_bits(uint16_t addr, uint8_t value) {
+    (void)addr;
+    return value & 0x1f;
+}
+
 static uint8_t screen_write(uint16_t addr, uint8_t value) {
     unsigned rel = (unsigned)addr - 0x800u;
     unsigned y = rel / 0x10u;
@@ -108,10 +118,6 @@ static uint8_t screen_write(uint16_t addr, uint8_t value) {
 }
 
 static void update_keyboard(void) {
-    /* The supplied frontend Keyboard.check() uses F046 when ko_mode == 0.
-       FX-5800P setup sets F046 to 4, so KI is active-low for keys on the
-       currently selected KO line. */
-
     uint8_t ko = cfg.sfr[0x46];
     uint8_t ki = 0xff;
 
@@ -178,6 +184,11 @@ int fx_init(
     cfg.sfr_write[0] = write_dsr;
     cfg.sfr_write[0x40] = sfr_store;
     cfg.sfr_write[0x46] = keep_four;
+
+    cfg.sfr_write[0x30] = mask_3_bits;
+    cfg.sfr_write[0x31] = mask_3_bits;
+    cfg.sfr_write[0x32] = mask_5_bits;
+    cfg.sfr_write[0x33] = mask_3_bits;
 
     for (unsigned row = 0; row < 32; ++row) {
         for (unsigned col = 0; col < 12; ++col) {
