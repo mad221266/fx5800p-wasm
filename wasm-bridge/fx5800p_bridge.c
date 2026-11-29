@@ -296,6 +296,16 @@ uint32_t fx_pc(void) {
     return core.regs.pc;
 }
 
+/* Read the next instruction without executing it. */
+uint32_t fx_next_instruction(void) {
+    return read_mem_code(
+        &core,
+        core.regs.csr,
+        core.regs.pc,
+        2
+    );
+}
+
 uint32_t fx_csr(void) {
     return core.regs.csr;
 }
