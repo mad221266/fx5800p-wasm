@@ -24,6 +24,7 @@ static uint8_t lcd[32][96];
 static uint8_t lcd_sfr[32][96];
 static uint32_t lcd_write_count;
 static uint32_t sfr_write_count;
+static uint32_t sfr_max_value;
 static void refresh_lcd_from_ram(void) {
     if (!cfg.ram) return;
 
