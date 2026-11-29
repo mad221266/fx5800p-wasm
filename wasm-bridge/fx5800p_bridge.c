@@ -308,6 +308,11 @@ uint32_t fx_read_sfr(uint32_t a) {
     return (a < 0x1000 && cfg.sfr) ? cfg.sfr[a] : 0;
 }
 
+/* Read back the reset word from data memory segment 4. */
+uint32_t fx_reset_memory_value(void) {
+    return (uint32_t)read_mem_data(&core, 4, 0x7ffe, 2);
+}
+
 uint32_t fx_flash_size(void) {
     return 0x80000;
 }
