@@ -80,6 +80,7 @@ export async function createFx5800P({
         nextInstruction: Module._fx_next_instruction(),
         csr: Module._fx_csr(),
         dsr: Module._fx_dsr(),
+        psw: Module._fx_psw(),
 
         sfr30: Module._fx_read_sfr(0x30),
         sfr31: Module._fx_read_sfr(0x31),
