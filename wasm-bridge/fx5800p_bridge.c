@@ -327,6 +327,10 @@ uint32_t fx_flash_size(void) {
     return 0x80000;
 }
 
+uint32_t fx_psw(void) {
+    return core.regs.psw;
+}
+
 uint8_t *fx_flash_ptr(void) {
     return flash_buf;
 }
