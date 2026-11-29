@@ -85,6 +85,8 @@ export async function createFx5800P({
         sfr32: Module._fx_read_sfr(0x32),
         sfr33: Module._fx_read_sfr(0x33),
 
+        resetMemoryValue: Module._fx_reset_memory_value(),
+
         lcdWrites: Module._fx_lcd_writes(),
         sfrWrites: Module._fx_sfr_writes(),
         sfrMaxValue: Module._fx_sfr_max_value(),
