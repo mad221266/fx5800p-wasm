@@ -1,52 +1,109 @@
-export async function createFx5800P({ romUrl = "./assets/romA27.bin", flashUrl = "./assets/gy344flash.bin" } = {}) {
+
+export async function createFx5800P({
+  romUrl = "./assets/romA27.bin",
+  flashUrl = "./assets/gy344flash.bin"
+} = {}) {
   const { default: createModule } = await import("../fx5800p.js");
   const Module = await createModule();
-  const [romResponse, flashResponse] = await Promise.all([fetch(romUrl), fetch(flashUrl)]);
-  if (!romResponse.ok || !flashResponse.ok) throw new Error("ROM-/Flash-Datei konnte nicht geladen werden.");
+
+  const [romResponse, flashResponse] = await Promise.all([
+    fetch(romUrl),
+    fetch(flashUrl)
+  ]);
+
+  if (!romResponse.ok || !flashResponse.ok) {
+    throw new Error("ROM-/Flash-Datei konnte nicht geladen werden.");
+  }
+
   const rom = new Uint8Array(await romResponse.arrayBuffer());
   const flash = new Uint8Array(await flashResponse.arrayBuffer());
+
   const romPtr = Module._malloc(rom.length);
   const flashPtr = Module._malloc(flash.length);
-  if (!romPtr || !flashPtr) throw new Error("Nicht genügend Speicher für ROM/Flash.");
+
+  if (!romPtr || !flashPtr) {
+    throw new Error("Nicht genügend Speicher für ROM/Flash.");
+  }
+
   Module.HEAPU8.set(rom, romPtr);
   Module.HEAPU8.set(flash, flashPtr);
-  const result = Module._fx_init(romPtr, rom.length, flashPtr, flash.length);
+
+  const result = Module._fx_init(
+    romPtr,
+    rom.length,
+    flashPtr,
+    flash.length
+  );
+
   Module._free(romPtr);
   Module._free(flashPtr);
-  if (result !== 0) throw new Error(`FX-5800P-Initialisierung fehlgeschlagen (${result}).`);
+
+  if (result !== 0) {
+    throw new Error(
+      `FX-5800P-Initialisierung fehlgeschlagen (${result}).`
+    );
+  }
+
   const lcdPtr = Module._fx_lcd_ptr();
   const width = Module._fx_lcd_width();
   const height = Module._fx_lcd_height();
-  const getLCDWrites = () => Module._fx_lcd_writes();
-  const getSfrWrites = () => Module._fx_sfr_writes();
-  const getLCDBytes = () =>
-    Array.from({ length: 384 }, (_, i) => Module._fx_lcd_byte(i));
-  const getLCDSfrPixels = () =>
-    Array.from({ length: 3072 }, (_, i) => Module._fx_lcd_sfr_pixel(i));
-  const getSfrActivePixels = () => Module._fx_lcd_sfr_active_pixels();
+
   return {
     module: Module,
-    step(cycles = 12000) { Module._fx_step(cycles); },
-    pressMatrix(ki, ko) { Module._fx_key_matrix(ki, ko, 1); },
-    releaseMatrix(ki, ko) { Module._fx_key_matrix(ki, ko, 0); },
-    reset() { Module._fx_reset(); },
-    readLCD() { return Module.HEAPU8.slice(lcdPtr, lcdPtr + width * height); },
+
+    step(cycles = 12000) {
+      Module._fx_step(cycles);
+    },
+
+    pressMatrix(ki, ko) {
+      Module._fx_key_matrix(ki, ko, 1);
+    },
+
+    releaseMatrix(ki, ko) {
+      Module._fx_key_matrix(ki, ko, 0);
+    },
+
+    reset() {
+      Module._fx_reset();
+    },
+
+    readLCD() {
+      return Module.HEAPU8.slice(
+        lcdPtr,
+        lcdPtr + width * height
+      );
+    },
+
     getRegisters() {
       return {
-       pc: Module._fx_pc(),
-       csr: Module._fx_csr(),
-       dsr: Module._fx_dsr(),
-     lcdWrites: getLCDWrites(),
-     sfrWrites: getSfrWrites(),
-     sfrActivePixels: getSfrActivePixels(),
-     lcdBytes: getLCDBytes(),
-     lcdSfrPixels: getLCDSfrPixels()
-     };
+        pc: Module._fx_pc(),
+        csr: Module._fx_csr(),
+        dsr: Module._fx_dsr(),
+
+        lcdWrites: Module._fx_lcd_writes(),
+        sfrWrites: Module._fx_sfr_writes(),
+        sfrMaxValue: Module._fx_sfr_max_value(),
+        sfrActivePixels: Module._fx_lcd_sfr_active_pixels(),
+
+        lcdBytes: Array.from(
+          { length: 384 },
+          (_, i) => Module._fx_lcd_byte(i)
+        ),
+
+        lcdSfrPixels: Array.from(
+          { length: 3072 },
+          (_, i) => Module._fx_lcd_sfr_pixel(i)
+        )
+      };
     },
+
     saveFlash() {
-      const ptr = Module._fx_flash_ptr(), size = Module._fx_flash_size();
+      const ptr = Module._fx_flash_ptr();
+      const size = Module._fx_flash_size();
+
       return Module.HEAPU8.slice(ptr, ptr + size);
     },
+
     dimensions: { width, height }
   };
 }
