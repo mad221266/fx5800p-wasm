@@ -113,6 +113,19 @@ uint32_t fx_lcd_sfr_pixel(uint32_t index) {
 
     return lcd_sfr[row][col];
 }
+uint32_t fx_lcd_sfr_active_pixels(void) {
+    uint32_t count = 0;
+
+    for (unsigned y = 0; y < 32; ++y) {
+        for (unsigned x = 0; x < 96; ++x) {
+            if (lcd_sfr[y][x] != 0) {
+                count++;
+            }
+        }
+    }
+
+    return count;
+}
 void fx_key_matrix(uint32_t ki, uint32_t ko, int down) {
     if (ki>7 || ko>7) return;
     pressed[ki][ko]=down?true:false;
