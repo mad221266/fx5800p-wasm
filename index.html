@@ -100,6 +100,7 @@ function paintPixels(context, pixels, width, height, offset=0) {
 
 function draw() {
   const r = emu.getRegisters();
+  const psw = r.psw;
 
   paintPixels(statusCtx, r.lcdSfrPixels, 96, 1, 0);
   paintPixels(ctx, r.lcdSfrPixels, 96, 31, 96);
@@ -114,20 +115,32 @@ function draw() {
     "H\n" +
     "CSR: " + r.csr + "\n" +
     "DSR: " + r.dsr + "\n" +
+
+    "\nStatusregister PSW:\n" +
+    "PSW: " + psw.toString(16).toUpperCase().padStart(2, "0") + "H (" + psw + ")\n" +
+    "Carry (C): " + ((psw >> 7) & 1) + "\n" +
+    "Zero (Z): " + ((psw >> 6) & 1) + "\n" +
+    "Sign (S): " + ((psw >> 5) & 1) + "\n" +
+    "Overflow (OV): " + ((psw >> 4) & 1) + "\n" +
+    "Half-Carry (HC): " + ((psw >> 2) & 1) + "\n" +
+
     "\nDisplay-Steuerregister:\n" +
     "SFR 30H: " + r.sfr30 + "\n" +
     "SFR 31H: " + r.sfr31 + "\n" +
     "SFR 32H: " + r.sfr32 + "\n" +
     "SFR 33H: " + r.sfr33 + "\n" +
+
     "\nReset-Speicherdiagnose:\n" +
     "Adresse 7FFEH: " +
     r.resetMemoryValue.toString(16).toUpperCase().padStart(4, "0") +
     "H (Soll: 44FFH)\n" +
+
     "\nLCD-Schreibzugriffe: " + r.lcdWrites + "\n" +
     "SFR-Schreibzugriffe: " + r.sfrWrites + "\n" +
     "Größter SFR-Schreibwert: " + r.sfrMaxValue +
     " (0x" + r.sfrMaxValue.toString(16).toUpperCase() + ")\n" +
     "Aktive SFR-Pixel: " + r.sfrActivePixels + "\n" +
+
     "\nLCD-Bytes:\n" +
     r.lcdBytes.map((v, i) =>
       v.toString(16).toUpperCase().padStart(2, "0") +
