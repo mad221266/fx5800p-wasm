@@ -98,6 +98,10 @@ function paintPixels(context, pixels, width, height, offset=0) {
   context.putImageData(image, 0, 0);
 }
 
+function hex(value, digits=2) {
+  return Number(value).toString(16).toUpperCase().padStart(digits, "0");
+}
+
 function draw() {
   const r = emu.getRegisters();
   const psw = r.psw;
@@ -109,15 +113,13 @@ function draw() {
   paintPixels(ramCtx, ramPixels, 96, 32);
 
   regs.textContent =
-    "PC: " + r.pc.toString(16).toUpperCase().padStart(4, "0") + "H\n" +
-    "Nächster Befehl: " +
-    r.nextInstruction.toString(16).toUpperCase().padStart(4, "0") +
-    "H\n" +
+    "PC: " + hex(r.pc, 4) + "H\n" +
+    "Nächster Befehl: " + hex(r.nextInstruction, 4) + "H\n" +
     "CSR: " + r.csr + "\n" +
     "DSR: " + r.dsr + "\n" +
 
     "\nStatusregister PSW:\n" +
-    "PSW: " + psw.toString(16).toUpperCase().padStart(2, "0") + "H (" + psw + ")\n" +
+    "PSW: " + hex(psw) + "H (" + psw + ")\n" +
     "Carry (C): " + ((psw >> 7) & 1) + "\n" +
     "Zero (Z): " + ((psw >> 6) & 1) + "\n" +
     "Sign (S): " + ((psw >> 5) & 1) + "\n" +
@@ -131,20 +133,31 @@ function draw() {
     "SFR 33H: " + r.sfr33 + "\n" +
 
     "\nReset-Speicherdiagnose:\n" +
-    "Adresse 7FFEH: " +
-    r.resetMemoryValue.toString(16).toUpperCase().padStart(4, "0") +
+    "Adresse 7FFEH: " + hex(r.resetMemoryValue, 4) +
     "H (Soll: 44FFH)\n" +
 
-    "\nLCD-Schreibzugriffe: " + r.lcdWrites + "\n" +
+    "\nLetzter CPU-Schreibzugriff:\n" +
+    "Adresse: " + hex(r.lastWriteAddress, 6) + "H\n" +
+    "Schreibgröße: " + r.lastWriteSize + " Byte\n" +
+    "Schreibzugriff erfolgreich: " +
+    (r.lastWriteSuccess ? "Ja" : "Nein / nicht bestätigt") + "\n" +
+    "(Größe 0 bedeutet: kein Schreibzugriff im letzten Schritt.)\n" +
+
+    "\nLCD-Diagnose:\n" +
+    "LCD-Schreibzugriffe: " + r.lcdWrites + "\n" +
     "SFR-Schreibzugriffe: " + r.sfrWrites + "\n" +
     "Größter SFR-Schreibwert: " + r.sfrMaxValue +
-    " (0x" + r.sfrMaxValue.toString(16).toUpperCase() + ")\n" +
+    " (0x" + hex(r.sfrMaxValue) + ")\n" +
     "Aktive SFR-Pixel: " + r.sfrActivePixels + "\n" +
 
-    "\nLCD-Bytes:\n" +
+    "\nLCD-RAM (384 Bytes, 12 pro Zeile):\n" +
+    r.lcdRamBytes.map((v, i) =>
+      hex(v) + ((i % 12 === 11) ? "\n" : " ")
+    ).join("") +
+
+    "\nLCD-Puffer-Bytes:\n" +
     r.lcdBytes.map((v, i) =>
-      v.toString(16).toUpperCase().padStart(2, "0") +
-      ((i % 12 === 11) ? "\n" : " ")
+      hex(v) + ((i % 12 === 11) ? "\n" : " ")
     ).join("");
 }
 
