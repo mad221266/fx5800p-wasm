@@ -309,7 +309,6 @@ uint32_t fx_pc(void) {
     return core.regs.pc;
 }
 
-/* Read the next instruction without executing it. */
 uint32_t fx_next_instruction(void) {
     return read_mem_code(
         &core,
@@ -331,7 +330,6 @@ uint32_t fx_read_sfr(uint32_t a) {
     return (a < 0x1000 && cfg.sfr) ? cfg.sfr[a] : 0;
 }
 
-/* Read back the reset word from data memory segment 4. */
 uint32_t fx_reset_memory_value(void) {
     return (uint32_t)read_mem_data(&core, 4, 0x7ffe, 2);
 }
@@ -346,4 +344,31 @@ uint32_t fx_psw(void) {
 
 uint8_t *fx_flash_ptr(void) {
     return flash_buf;
+}
+
+/* CPU memory-write diagnostics */
+uint32_t fx_last_write_address(void) {
+    return core.last_write;
+}
+
+uint32_t fx_last_write_size(void) {
+    return core.last_write_size;
+}
+
+uint32_t fx_last_write_success(void) {
+    return core.last_write_success ? 1 : 0;
+}
+
+uint32_t fx_lcd_ram_byte(uint32_t index) {
+    if (index >= 384) return 0;
+
+    unsigned row = index / 12;
+    unsigned col = index % 12;
+
+    return (uint32_t)read_mem_data(
+        &core,
+        0,
+        (uint16_t)(0x80e0u + row * 0x10u + col),
+        1
+    );
 }
