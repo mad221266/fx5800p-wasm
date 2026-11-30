@@ -48,6 +48,25 @@ static void clear_lcd_diagnostics(void) {
     sfr_max_value = 0;
 }
 
+/* Read the FX-5800P LCD image from RAM at 0x80E0. */
+static void refresh_lcd_from_ram(void) {
+    for (unsigned y = 0; y < 32; ++y) {
+        for (unsigned byte_x = 0; byte_x < 12; ++byte_x) {
+            uint8_t value = (uint8_t)read_mem_data(
+                &core,
+                0,
+                (uint16_t)(0x80e0u + y * 0x10u + byte_x),
+                1
+            );
+
+            for (unsigned b = 0; b < 8; ++b) {
+                lcd[y][byte_x * 8u + b] =
+                    (value & (1u << (7u - b))) ? 3 : 0;
+            }
+        }
+    }
+}
+
 static uint8_t write_dsr(uint16_t addr, uint8_t value) {
     (void)addr;
     core.regs.dsr = value;
@@ -95,7 +114,6 @@ static uint8_t screen_write(uint16_t addr, uint8_t value) {
             uint8_t pixel =
                 (value & (1u << (7u - b))) ? 3 : 0;
 
-            lcd[y][x + b] = pixel;
             lcd_sfr[y][x + b] = pixel;
         }
     }
@@ -125,6 +143,7 @@ static void reset_fx_core(void) {
     memset(pressed, 0, sizeof(pressed));
     update_keyboard();
     clear_lcd_diagnostics();
+    refresh_lcd_from_ram();
 }
 
 int fx_init(
@@ -205,6 +224,7 @@ void fx_step(uint32_t count) {
     for (uint32_t i = 0; i < count; ++i) {
         core_step(&cfg, &core);
         update_keyboard();
+        refresh_lcd_from_ram();
     }
 }
 
