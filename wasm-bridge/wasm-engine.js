@@ -94,6 +94,15 @@ export async function createFx5800P({
         sfrMaxValue: Module._fx_sfr_max_value(),
         sfrActivePixels: Module._fx_lcd_sfr_active_pixels(),
 
+        lastWriteAddress: Module._fx_last_write_address(),
+        lastWriteSize: Module._fx_last_write_size(),
+        lastWriteSuccess: Module._fx_last_write_success(),
+
+        lcdRamBytes: Array.from(
+          { length: 384 },
+          (_, i) => Module._fx_lcd_ram_byte(i)
+        ),
+
         lcdBytes: Array.from(
           { length: 384 },
           (_, i) => Module._fx_lcd_byte(i)
