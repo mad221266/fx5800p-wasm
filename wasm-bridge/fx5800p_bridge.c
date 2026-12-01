@@ -372,3 +372,9 @@ uint32_t fx_lcd_ram_byte(uint32_t index) {
         1
     );
 }
+
+/* Read one of the 16 general-purpose CPU registers R0-R15. */
+uint32_t fx_gp_register(uint32_t index) {
+    if (index >= 16) return 0;
+    return core.regs.gp[index];
+}
