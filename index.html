@@ -125,6 +125,13 @@ function draw() {
     "\nAllgemeine CPU-Register:\n" +
     gpText + "\n" +
 
+    "\nAdress- und Speicherdiagnose:\n" +
+    "EA: " + hex(r.ea, 4) + "H\n" +
+    "ER2: " + hex(r.er2, 4) + "H\n" +
+    "Speicherinhalt an DSR:EA: " +
+    hex(r.memoryAtEa, 4) + "H\n" +
+    "(Speicher-Lesevorschau an der aktuellen Adresse.)\n" +
+
     "\nStatusregister PSW:\n" +
     "PSW: " + hex(psw) + "H (" + psw + ")\n" +
     "Carry (C): " + ((psw >> 7) & 1) + "\n" +
