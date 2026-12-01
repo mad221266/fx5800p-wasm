@@ -398,3 +398,16 @@ uint32_t fx_memory_at_ea(void) {
         2
     );
 }
+
+/* CPU memory-read diagnostics */
+uint32_t fx_last_read_address(void) {
+    return core.last_read;
+}
+
+uint32_t fx_last_read_size(void) {
+    return core.last_read_size;
+}
+
+uint32_t fx_last_read_success(void) {
+    return core.last_read_success ? 1 : 0;
+}
