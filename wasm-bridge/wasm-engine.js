@@ -87,6 +87,10 @@ export async function createFx5800P({
           (_, i) => Module._fx_gp_register(i)
         ),
 
+        ea: Module._fx_ea(),
+        er2: Module._fx_er2(),
+        memoryAtEa: Module._fx_memory_at_ea(),
+
         sfr30: Module._fx_read_sfr(0x30),
         sfr31: Module._fx_read_sfr(0x31),
         sfr32: Module._fx_read_sfr(0x32),
