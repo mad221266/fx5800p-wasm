@@ -60,19 +60,24 @@ static void clear_lcd_diagnostics(void) {
     sfr_max_value = 0;
 }
 
+/*
+ * FX-5800P LCD:
+ * Die Bilddaten liegen in den SFR-Registern ab Offset 0x800.
+ * Eine Zeile belegt 0x10 Bytes, davon werden 12 Bytes genutzt.
+ * Das Display hat 32 Zeilen mit je 96 Pixeln.
+ */
 static void refresh_lcd_from_ram(void) {
     for (unsigned y = 0; y < 32; ++y) {
         for (unsigned byte_x = 0; byte_x < 12; ++byte_x) {
-            uint8_t value = (uint8_t)read_mem_data(
-                &core,
-                0,
-                (uint16_t)(0x80e0u + y * 0x10u + byte_x),
-                1
-            );
+            uint8_t value =
+                cfg.sfr[0x800u + y * 0x10u + byte_x];
 
             for (unsigned b = 0; b < 8; ++b) {
-                lcd[y][byte_x * 8u + b] =
+                uint8_t pixel =
                     (value & (1u << (7u - b))) ? 3 : 0;
+
+                lcd[y][byte_x * 8u + b] = pixel;
+                lcd_sfr[y][byte_x * 8u + b] = pixel;
             }
         }
     }
@@ -150,10 +155,13 @@ static void update_keyboard(void) {
 static void reset_fx_core(void) {
     u8_reset(&core);
     write_mem_data(&core, 4, 0x7ffe, 2, 0x44ff);
+
     memset(pressed, 0, sizeof(pressed));
     update_keyboard();
+
     clear_lcd_diagnostics();
     trace_count = 0;
+
     refresh_lcd_from_ram();
 }
 
@@ -240,7 +248,7 @@ void fx_step(uint32_t count) {
     }
 }
 
-/* Automatische CPU-Einzelschritt-Aufzeichnung. */
+/* Automatische CPU-Schritt-Aufzeichnung. */
 uint32_t fx_trace_run(uint32_t count) {
     if (count > FX_TRACE_MAX) {
         count = FX_TRACE_MAX;
@@ -439,12 +447,7 @@ uint32_t fx_lcd_ram_byte(uint32_t index) {
     unsigned row = index / 12;
     unsigned col = index % 12;
 
-    return (uint32_t)read_mem_data(
-        &core,
-        0,
-        (uint16_t)(0x80e0u + row * 0x10u + col),
-        1
-    );
+    return cfg.sfr[0x800u + row * 0x10u + col];
 }
 
 uint32_t fx_gp_register(uint32_t index) {
