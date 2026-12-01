@@ -3,8 +3,10 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+
 #include "u8_emu/src/core/core.h"
 #include "u8_emu/src/core/mem.h"
+#include "u8_emu/src/core/regs.h"
 
 struct config {
     int hwid;
@@ -377,4 +379,22 @@ uint32_t fx_lcd_ram_byte(uint32_t index) {
 uint32_t fx_gp_register(uint32_t index) {
     if (index >= 16) return 0;
     return core.regs.gp[index];
+}
+
+/* Additional CPU diagnostics: EA, ER2 and memory at EA. */
+uint32_t fx_ea(void) {
+    return core.regs.ea;
+}
+
+uint32_t fx_er2(void) {
+    return read_reg_er(&core, 2);
+}
+
+uint32_t fx_memory_at_ea(void) {
+    return read_mem_data(
+        &core,
+        core.regs.dsr,
+        core.regs.ea,
+        2
+    );
 }
