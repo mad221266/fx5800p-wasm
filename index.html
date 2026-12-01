@@ -132,6 +132,13 @@ function draw() {
     hex(r.memoryAtEa, 4) + "H\n" +
     "(Speicher-Lesevorschau an der aktuellen Adresse.)\n" +
 
+    "\nLetzter CPU-Speicher-Lesezugriff:\n" +
+    "Adresse: " + hex(r.lastReadAddress, 6) + "H\n" +
+    "Lesegröße: " + r.lastReadSize + " Byte\n" +
+    "Lesezugriff erfolgreich: " +
+    (r.lastReadSuccess ? "Ja" : "Nein / nicht bestätigt") + "\n" +
+    "(Größe 0 bedeutet: kein Lesezugriff im letzten Schritt.)\n" +
+
     "\nStatusregister PSW:\n" +
     "PSW: " + hex(psw) + "H (" + psw + ")\n" +
     "Carry (C): " + ((psw >> 7) & 1) + "\n" +
