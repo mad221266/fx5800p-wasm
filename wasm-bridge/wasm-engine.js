@@ -67,6 +67,49 @@ export async function createFx5800P({
       Module._fx_reset();
     },
 
+    runTrace(count = 1000) {
+      const actualCount = Math.max(
+        0,
+        Math.min(5000, Math.floor(count))
+      );
+
+      const total = Module._fx_trace_run(actualCount);
+      const entries = [];
+
+      for (let i = 0; i < total; i++) {
+        const value = (field) =>
+          Module._fx_trace_value(i, field);
+
+        entries.push({
+          pcBefore: value(0),
+          instruction: value(1),
+          csrBefore: value(2),
+
+          pcAfter: value(3),
+          csrAfter: value(4),
+          psw: value(5),
+          dsr: value(6),
+          ea: value(7),
+          er2: value(8),
+
+          readAddress: value(9),
+          readSize: value(10),
+          readSuccess: value(11),
+
+          writeAddress: value(12),
+          writeSize: value(13),
+          writeSuccess: value(14),
+
+          registers: Array.from(
+            { length: 16 },
+            (_, reg) => value(15 + reg)
+          )
+        });
+      }
+
+      return entries;
+    },
+
     readLCD() {
       return Module.HEAPU8.slice(
         lcdPtr,
