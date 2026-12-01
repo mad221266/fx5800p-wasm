@@ -18,6 +18,7 @@ body{
   background:#171b1d;color:#e8eeee;font:16px system-ui
 }
 h1{font-size:22px}
+h2{font-size:18px;margin-top:24px}
 .lcd{
   background:#b8c6a4;border:7px solid #080d0b;
   border-radius:9px;padding:12px;margin:18px 0
@@ -27,16 +28,20 @@ canvas{
 }
 #statusBar{margin-bottom:0}
 #lcd{margin-top:0}
-button{
+button,select{
   padding:13px 17px;border-radius:9px;
   border:1px solid #687276;background:#343d40;
   color:white;font-size:16px;margin:5px
 }
+button:disabled{opacity:.45}
 pre{
   white-space:pre-wrap;overflow-wrap:anywhere;
-  background:#222a2c;padding:12px;border-radius:8px
+  background:#222a2c;padding:12px;border-radius:8px;
+  font-size:13px
 }
 .small{color:#aeb9b9;font-size:13px}
+.controls{margin:12px 0}
+#traceSummary{color:#b9d8bd}
 </style>
 </head>
 
@@ -54,14 +59,41 @@ pre{
   <canvas id="ramLcd" width="96" height="32"></canvas>
 </div>
 
-<button id="step" disabled>Einzelschritt</button>
-<button id="reset" disabled>Reset</button>
+<div class="controls">
+  <button id="step" disabled>Einzelschritt</button>
+  <button id="reset" disabled>Reset</button>
+</div>
 
+<h2>Automatische CPU-Analyse</h2>
+<p class="small">
+Die CPU führt die gewählte Anzahl von Einzelschritten aus.
+Jeder Schritt wird mit Programmzähler, Befehl, Registern
+und Speicherzugriffen aufgezeichnet.
+</p>
+
+<div class="controls">
+  <select id="traceCount" aria-label="Anzahl CPU-Schritte">
+    <option value="100">100 Schritte</option>
+    <option value="500">500 Schritte</option>
+    <option value="1000" selected>1.000 Schritte</option>
+    <option value="2500">2.500 Schritte</option>
+    <option value="5000">5.000 Schritte</option>
+  </select>
+  <button id="trace" disabled>Automatische Analyse starten</button>
+</div>
+
+<p id="traceSummary" class="small">Noch keine Aufzeichnung vorhanden.</p>
+<pre id="traceOutput">Die Analyse erscheint hier.</pre>
+
+<h2>CPU-Diagnose</h2>
 <pre id="regs">CPU-Register: –</pre>
 
 <p class="small">
 Technischer Portierungstest. Die vollständige Emulation,
 Tastatursteuerung und LCD-Darstellung sind noch nicht validiert.
+Die automatische Aufzeichnung dokumentiert ausgeführte
+CPU-Schritte; sie bestätigt allein noch keine vollständige
+FX-5800P-Funktionalität.
 </p>
 
 <script type="module">
@@ -80,8 +112,13 @@ const ramCtx = ramCanvas.getContext("2d");
 const regs = document.querySelector("#regs");
 const step = document.querySelector("#step");
 const reset = document.querySelector("#reset");
+const trace = document.querySelector("#trace");
+const traceCount = document.querySelector("#traceCount");
+const traceSummary = document.querySelector("#traceSummary");
+const traceOutput = document.querySelector("#traceOutput");
 
 let emu;
+let lastTrace = [];
 
 function paintPixels(context, pixels, width, height, offset=0) {
   const image = context.createImageData(width, height);
@@ -182,12 +219,93 @@ function draw() {
     ).join("");
 }
 
+function analyzeTrace(entries) {
+  const branches = [];
+  const reads = [];
+  const writes = [];
+  const changedRegisters = new Set();
+  let segmentChanges = 0;
+  let pcChanges = 0;
+
+  for (const entry of entries) {
+    if (entry.pcAfter !== ((entry.pcBefore + 2) & 0xffff)) {
+      pcChanges++;
+      branches.push(entry);
+    }
+
+    if (entry.csrBefore !== entry.csrAfter) {
+      segmentChanges++;
+    }
+
+    if (entry.readSize > 0) {
+      reads.push(entry);
+    }
+
+    if (entry.writeSize > 0) {
+      writes.push(entry);
+    }
+
+    entry.registers.forEach((value, index) => {
+      if (value !== undefined) {
+        changedRegisters.add(index);
+      }
+    });
+  }
+
+  const lines = [
+    "CPU-AUFZEICHNUNG",
+    "================",
+    "Aufgezeichnete Schritte: " + entries.length,
+    "PC-Abweichungen vom normalen +2-Fortschritt: " + pcChanges,
+    "CSR-Änderungen: " + segmentChanges,
+    "Registrierte Lesezugriffe: " + reads.length,
+    "Registrierte Schreibzugriffe: " + writes.length,
+    "",
+    "LETZTE 100 CPU-SCHRITTE",
+    "======================="
+  ];
+
+  const recent = entries.slice(-100);
+
+  for (const e of recent) {
+    let line =
+      "CSR " + e.csrBefore +
+      " PC " + hex(e.pcBefore, 4) +
+      "  " + hex(e.instruction, 4) +
+      " -> CSR " + e.csrAfter +
+      " PC " + hex(e.pcAfter, 4) +
+      " PSW " + hex(e.psw);
+
+    if (e.readSize > 0) {
+      line += "  READ " + hex(e.readAddress, 6) +
+        " (" + e.readSize + " B, " +
+        (e.readSuccess ? "OK" : "nicht bestätigt") + ")";
+    }
+
+    if (e.writeSize > 0) {
+      line += "  WRITE " + hex(e.writeAddress, 6) +
+        " (" + e.writeSize + " B, " +
+        (e.writeSuccess ? "OK" : "nicht bestätigt") + ")";
+    }
+
+    lines.push(line);
+  }
+
+  lines.push("");
+  lines.push("HINWEIS");
+  lines.push("Die PC-Abweichung ist ein Hinweis auf Verzweigungen,");
+  lines.push("aber nicht jede Abweichung ist automatisch ein Fehler.");
+
+  return lines.join("\n");
+}
+
 try {
   emu = await createFx5800P();
 
   status.textContent = "WebAssembly-Kern initialisiert.";
   step.disabled = false;
   reset.disabled = false;
+  trace.disabled = false;
 
   draw();
 
@@ -198,7 +316,34 @@ try {
 
   reset.onclick = () => {
     emu.reset();
+    lastTrace = [];
+    traceSummary.textContent = "CPU zurückgesetzt. Keine aktuelle Aufzeichnung.";
+    traceOutput.textContent = "Die Analyse erscheint hier.";
     draw();
+  };
+
+  trace.onclick = () => {
+    trace.disabled = true;
+    step.disabled = true;
+    reset.disabled = true;
+
+    try {
+      const count = Number(traceCount.value);
+      lastTrace = emu.runTrace(count);
+
+      traceSummary.textContent =
+        lastTrace.length + " CPU-Schritte aufgezeichnet.";
+
+      traceOutput.textContent = analyzeTrace(lastTrace);
+      draw();
+    } catch (error) {
+      traceSummary.textContent =
+        "Fehler bei der Aufzeichnung: " + error.message;
+    } finally {
+      trace.disabled = false;
+      step.disabled = false;
+      reset.disabled = false;
+    }
   };
 
 } catch (error) {
