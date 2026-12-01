@@ -112,11 +112,18 @@ function draw() {
   const ramPixels = emu.readLCD();
   paintPixels(ramCtx, ramPixels, 96, 32);
 
+  const gpText = r.gpRegisters.map((value, i) =>
+    "R" + i.toString().padStart(2, "0") + ": " + hex(value) + "H"
+  ).join("   ");
+
   regs.textContent =
     "PC: " + hex(r.pc, 4) + "H\n" +
     "Nächster Befehl: " + hex(r.nextInstruction, 4) + "H\n" +
     "CSR: " + r.csr + "\n" +
     "DSR: " + r.dsr + "\n" +
+
+    "\nAllgemeine CPU-Register:\n" +
+    gpText + "\n" +
 
     "\nStatusregister PSW:\n" +
     "PSW: " + hex(psw) + "H (" + psw + ")\n" +
