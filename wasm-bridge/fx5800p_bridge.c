@@ -8,6 +8,13 @@
 #include "u8_emu/src/core/mem.h"
 #include "u8_emu/src/core/regs.h"
 
+#define FX_TRACE_MAX 5000
+#define FX_TRACE_FIELDS 31
+
+struct fx_trace_entry {
+    uint32_t value[FX_TRACE_FIELDS];
+};
+
 struct config {
     int hwid;
     bool real_hw, ko_mode, sample, is_5800p;
@@ -41,6 +48,9 @@ static uint32_t sfr_max_value;
 
 static bool pressed[8][8];
 
+static struct fx_trace_entry trace_buffer[FX_TRACE_MAX];
+static uint32_t trace_count;
+
 static void clear_lcd_diagnostics(void) {
     memset(lcd, 0, sizeof(lcd));
     memset(lcd_sfr, 0, sizeof(lcd_sfr));
@@ -50,7 +60,6 @@ static void clear_lcd_diagnostics(void) {
     sfr_max_value = 0;
 }
 
-/* Read the FX-5800P LCD image from RAM at 0x80E0. */
 static void refresh_lcd_from_ram(void) {
     for (unsigned y = 0; y < 32; ++y) {
         for (unsigned byte_x = 0; byte_x < 12; ++byte_x) {
@@ -138,13 +147,13 @@ static void update_keyboard(void) {
     cfg.sfr[0x40] = ki;
 }
 
-/* FX-5800P reset sequence from the original emulator. */
 static void reset_fx_core(void) {
     u8_reset(&core);
     write_mem_data(&core, 4, 0x7ffe, 2, 0x44ff);
     memset(pressed, 0, sizeof(pressed));
     update_keyboard();
     clear_lcd_diagnostics();
+    trace_count = 0;
     refresh_lcd_from_ram();
 }
 
@@ -178,6 +187,7 @@ int fx_init(
     memset(pressed, 0, sizeof(pressed));
 
     clear_lcd_diagnostics();
+    trace_count = 0;
 
     cfg.hwid = 2;
     cfg.real_hw = false;
@@ -228,6 +238,69 @@ void fx_step(uint32_t count) {
         update_keyboard();
         refresh_lcd_from_ram();
     }
+}
+
+/* Automatische CPU-Einzelschritt-Aufzeichnung. */
+uint32_t fx_trace_run(uint32_t count) {
+    if (count > FX_TRACE_MAX) {
+        count = FX_TRACE_MAX;
+    }
+
+    trace_count = 0;
+
+    for (uint32_t i = 0; i < count; ++i) {
+        struct fx_trace_entry *entry = &trace_buffer[trace_count];
+
+        memset(entry, 0, sizeof(*entry));
+
+        entry->value[0] = core.regs.pc;
+        entry->value[1] = read_mem_code(
+            &core,
+            core.regs.csr,
+            core.regs.pc,
+            2
+        );
+        entry->value[2] = core.regs.csr;
+
+        core_step(&cfg, &core);
+        update_keyboard();
+        refresh_lcd_from_ram();
+
+        entry->value[3] = core.regs.pc;
+        entry->value[4] = core.regs.csr;
+        entry->value[5] = core.regs.psw;
+        entry->value[6] = core.regs.dsr;
+        entry->value[7] = core.regs.ea;
+        entry->value[8] = read_reg_er(&core, 2);
+
+        entry->value[9] = core.last_read;
+        entry->value[10] = core.last_read_size;
+        entry->value[11] = core.last_read_success ? 1 : 0;
+
+        entry->value[12] = core.last_write;
+        entry->value[13] = core.last_write_size;
+        entry->value[14] = core.last_write_success ? 1 : 0;
+
+        for (uint32_t reg = 0; reg < 16; ++reg) {
+            entry->value[15 + reg] = core.regs.gp[reg];
+        }
+
+        trace_count++;
+    }
+
+    return trace_count;
+}
+
+uint32_t fx_trace_count(void) {
+    return trace_count;
+}
+
+uint32_t fx_trace_value(uint32_t index, uint32_t field) {
+    if (index >= trace_count || field >= FX_TRACE_FIELDS) {
+        return 0;
+    }
+
+    return trace_buffer[index].value[field];
 }
 
 uint32_t fx_lcd_byte(uint32_t index) {
@@ -348,7 +421,6 @@ uint8_t *fx_flash_ptr(void) {
     return flash_buf;
 }
 
-/* CPU memory-write diagnostics */
 uint32_t fx_last_write_address(void) {
     return core.last_write;
 }
@@ -375,13 +447,11 @@ uint32_t fx_lcd_ram_byte(uint32_t index) {
     );
 }
 
-/* Read one of the 16 general-purpose CPU registers R0-R15. */
 uint32_t fx_gp_register(uint32_t index) {
     if (index >= 16) return 0;
     return core.regs.gp[index];
 }
 
-/* Additional CPU diagnostics: EA, ER2 and memory at EA. */
 uint32_t fx_ea(void) {
     return core.regs.ea;
 }
@@ -399,7 +469,6 @@ uint32_t fx_memory_at_ea(void) {
     );
 }
 
-/* CPU memory-read diagnostics */
 uint32_t fx_last_read_address(void) {
     return core.last_read;
 }
