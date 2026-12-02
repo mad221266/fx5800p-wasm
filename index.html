@@ -9,42 +9,24 @@
 <meta name="apple-mobile-web-app-title" content="FX-5800P">
 <link rel="manifest" href="./manifest.webmanifest">
 <title>CASIO FX-5800P</title>
-
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-body{
-  margin:0;padding:20px;max-width:620px;margin-inline:auto;
-  background:#171b1d;color:#e8eeee;font:16px system-ui
-}
+body{margin:0;padding:20px;max-width:620px;margin-inline:auto;background:#171b1d;color:#e8eeee;font:16px system-ui}
 h1{font-size:22px}
 h2{font-size:18px;margin-top:24px}
-.lcd{
-  background:#b8c6a4;border:7px solid #080d0b;
-  border-radius:9px;padding:12px;margin:18px 0
-}
-canvas{
-  display:block;width:100%;height:auto;image-rendering:pixelated
-}
+.lcd{background:#b8c6a4;border:7px solid #080d0b;border-radius:9px;padding:12px;margin:18px 0}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
 #statusBar{margin-bottom:0}
 #lcd{margin-top:0}
-button,select{
-  padding:13px 17px;border-radius:9px;
-  border:1px solid #687276;background:#343d40;
-  color:white;font-size:16px;margin:5px
-}
+button,select{padding:13px 17px;border-radius:9px;border:1px solid #687276;background:#343d40;color:white;font-size:16px;margin:5px}
 button:disabled{opacity:.45}
-pre{
-  white-space:pre-wrap;overflow-wrap:anywhere;
-  background:#222a2c;padding:12px;border-radius:8px;
-  font-size:13px
-}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#222a2c;padding:12px;border-radius:8px;font-size:13px}
 .small{color:#aeb9b9;font-size:13px}
 .controls{margin:12px 0}
 #traceSummary{color:#b9d8bd}
 </style>
 </head>
-
 <body>
 <h1>CASIO FX-5800P</h1>
 <p id="status">WebAssembly wird geladen …</p>
@@ -65,11 +47,7 @@ pre{
 </div>
 
 <h2>Automatische CPU-Analyse</h2>
-<p class="small">
-Die CPU führt die gewählte Anzahl von Einzelschritten aus.
-Jeder Schritt wird mit Programmzähler, Befehl, Registern
-und Speicherzugriffen aufgezeichnet.
-</p>
+<p class="small">Die CPU führt die gewählte Anzahl von Einzelschritten aus. Jeder Schritt wird mit Programmzähler, Befehl, Registern und Speicherzugriffen aufgezeichnet.</p>
 
 <div class="controls">
   <select id="traceCount" aria-label="Anzahl CPU-Schritte">
@@ -89,306 +67,326 @@ und Speicherzugriffen aufgezeichnet.
 <pre id="regs">CPU-Register: –</pre>
 
 <h2>Echter LCD-RAM-Bereich</h2>
-<p class="small">
-Separater Speicher-Scan: Segment 0, Startadresse 80E0H.
-32 Zeilen mit je 12 Bilddatenbytes und einem Zeilenabstand von 10H.
-Diese Messung liest den Speicher direkt und verändert ihn nicht.
-</p>
+<p class="small">Segment 0, Startadresse 80E0H. 32 Zeilen mit je 12 Bilddatenbytes und einem Zeilenabstand von 10H.</p>
 <pre id="lcdBufferOutput">LCD-RAM-Diagnose wird vorbereitet …</pre>
 
-<p class="small">
-Technischer Portierungstest. Die vollständige Emulation,
-Tastatursteuerung und LCD-Darstellung sind noch nicht validiert.
-Die automatische Aufzeichnung dokumentiert ausgeführte
-CPU-Schritte; sie bestätigt allein noch keine vollständige
-FX-5800P-Funktionalität.
-</p>
+<h2>Schreibzugriffe auf den LCD-RAM</h2>
+<pre id="lcdWriteOutput">Noch keine CPU-Aufzeichnung vorhanden.</pre>
+
+<p class="small">Technischer Portierungstest. Die vollständige Emulation, Tastatursteuerung und LCD-Darstellung sind noch nicht validiert.</p>
 
 <script type="module">
 import {createFx5800P} from "./wasm-bridge/wasm-engine.js";
 
-const status = document.querySelector("#status");
-const statusCanvas = document.querySelector("#statusBar");
-const statusCtx = statusCanvas.getContext("2d");
-
-const canvas = document.querySelector("#lcd");
-const ctx = canvas.getContext("2d");
-
-const ramCanvas = document.querySelector("#ramLcd");
-const ramCtx = ramCanvas.getContext("2d");
-
-const regs = document.querySelector("#regs");
-const lcdBufferOutput = document.querySelector("#lcdBufferOutput");
-const step = document.querySelector("#step");
-const reset = document.querySelector("#reset");
-const trace = document.querySelector("#trace");
-const traceCount = document.querySelector("#traceCount");
-const traceSummary = document.querySelector("#traceSummary");
-const traceOutput = document.querySelector("#traceOutput");
+const status=document.querySelector("#status");
+const statusCanvas=document.querySelector("#statusBar");
+const statusCtx=statusCanvas.getContext("2d");
+const canvas=document.querySelector("#lcd");
+const ctx=canvas.getContext("2d");
+const ramCanvas=document.querySelector("#ramLcd");
+const ramCtx=ramCanvas.getContext("2d");
+const regs=document.querySelector("#regs");
+const lcdBufferOutput=document.querySelector("#lcdBufferOutput");
+const lcdWriteOutput=document.querySelector("#lcdWriteOutput");
+const step=document.querySelector("#step");
+const reset=document.querySelector("#reset");
+const trace=document.querySelector("#trace");
+const traceCount=document.querySelector("#traceCount");
+const traceSummary=document.querySelector("#traceSummary");
+const traceOutput=document.querySelector("#traceOutput");
 
 let emu;
-let lastTrace = [];
+let lastTrace=[];
 
-function paintPixels(context, pixels, width, height, offset=0) {
-  const image = context.createImageData(width, height);
+function paintPixels(context,pixels,width,height,offset=0){
+  const image=context.createImageData(width,height);
+  for(let i=0;i<width*height;i++){
+    const on=pixels[offset+i]!==0;
+    image.data[i*4]=on?24:184;
+    image.data[i*4+1]=on?34:198;
+    image.data[i*4+2]=on?26:164;
+    image.data[i*4+3]=255;
+  }
+  context.putImageData(image,0,0);
+}
 
-  for (let i = 0; i < width * height; i++) {
-    const on = pixels[offset + i] !== 0;
+function hex(value,digits=2){
+  return Number(value).toString(16).toUpperCase().padStart(digits,"0");
+}
 
-    image.data[i * 4] = on ? 24 : 184;
-    image.data[i * 4 + 1] = on ? 34 : 198;
-    image.data[i * 4 + 2] = on ? 26 : 164;
-    image.data[i * 4 + 3] = 255;
+function isLCDByteAddress(address){
+  if(address<0x80e0||address>0x82db)return false;
+  const relative=address-0x80e0;
+  const row=Math.floor(relative/0x10);
+  const column=relative%0x10;
+  return row<32&&column<12;
+}
+
+function lcdRowForAddress(address){
+  return Math.floor((address-0x80e0)/0x10);
+}
+
+function analyzeLCDWrites(entries){
+  let matchingWrites=0;
+  let matchingBytes=0;
+  let successfulWrites=0;
+  const addresses=new Set();
+  const rowCounts=Array(32).fill(0);
+  const hits=[];
+
+  for(let i=0;i<entries.length;i++){
+    const e=entries[i];
+    if(!e.writeSize)continue;
+
+    const segment=(e.writeAddress>>>16)&0xff;
+    const offset=e.writeAddress&0xffff;
+    if(segment!==0)continue;
+
+    const touched=[];
+    for(let b=0;b<e.writeSize;b++){
+      const address=offset+b;
+      if(isLCDByteAddress(address)){
+        touched.push(address);
+        addresses.add(address);
+        rowCounts[lcdRowForAddress(address)]++;
+      }
+    }
+
+    if(touched.length){
+      matchingWrites++;
+      matchingBytes+=touched.length;
+      if(e.writeSuccess)successfulWrites++;
+
+      hits.push({
+        step:i+1,
+        pc:e.pcBefore,
+        instruction:e.instruction,
+        address:offset,
+        size:e.writeSize,
+        success:e.writeSuccess,
+        touched
+      });
+    }
   }
 
-  context.putImageData(image, 0, 0);
-}
+  const lines=[
+    "LCD-SCHREIBZUGRIFFSANALYSE",
+    "==========================",
+    "Aufgezeichnete CPU-Schritte: "+entries.length,
+    "Schreibzugriffe insgesamt im LCD-Bereich: "+matchingWrites,
+    "Davon als erfolgreich markiert: "+successfulWrites,
+    "Getroffene Bilddatenbytes (einschließlich Wiederholungen): "+matchingBytes,
+    "Unterschiedliche getroffene Bilddatenadressen: "+addresses.size+" von 384",
+    "",
+    "ZEILENÜBERSICHT",
+    "==============="
+  ];
 
-function hex(value, digits=2) {
-  return Number(value).toString(16).toUpperCase().padStart(digits, "0");
-}
-
-function drawLCDBufferDiagnostics() {
-  const d = emu.getLCDBufferDiagnostics();
-
-  const rows = [];
-
-  for (let row = 0; row < 32; row++) {
-    const bytes = d.bytes.slice(row * 12, row * 12 + 12);
-    rows.push(
-      "Zeile " + row.toString().padStart(2, "0") + ": " +
-      bytes.map(v => hex(v)).join(" ")
-    );
+  for(let row=0;row<32;row++){
+    lines.push("Zeile "+String(row).padStart(2,"0")+
+      " (Adresse "+hex(0x80e0+row*0x10,4)+"H): "+
+      rowCounts[row]+" Treffer");
   }
 
-  lcdBufferOutput.textContent =
-    "LCD-RAM-STATISTIK\n" +
-    "=================\n" +
-    "Speichersegment: 0\n" +
-    "Startadresse: 80E0H\n" +
-    "Bilddatenbytes: 384\n" +
-    "Nicht-null-Bytes: " + d.nonzeroBytes + " von 384\n" +
-    "Aktive Bits/Pixel: " + d.activePixels + " von 3072\n" +
-    "Leere Bytes: " + (384 - d.nonzeroBytes) + "\n\n" +
-    "ROHDATEN (HEX)\n" +
-    "==============\n" +
-    rows.join("\n") +
-    "\n\nHinweis: Ein gesetztes Bit wird hier als aktives Pixel gezählt.";
+  lines.push("");
+  lines.push("LETZTE LCD-SCHREIBZUGRIFFE");
+  lines.push("=========================");
+
+  const recent=hits.slice(-40);
+  if(!recent.length){
+    lines.push("Keine Schreibzugriffe auf den untersuchten Bilddatenbereich gefunden.");
+  }else{
+    for(const h of recent){
+      lines.push(
+        "Schritt "+h.step+
+        " PC "+hex(h.pc,4)+"H"+
+        " Befehl "+hex(h.instruction,4)+"H"+
+        " Adresse "+hex(h.address,4)+"H"+
+        " Größe "+h.size+" Byte"+
+        " "+(h.success?"Erfolg gemeldet":"Erfolg nicht bestätigt")+
+        " | Bildbytes: "+h.touched.map(a=>hex(a,4)).join(", ")
+      );
+    }
+  }
+
+  lines.push("");
+  lines.push("Hinweis: Die Aufzeichnung enthält Schreibadressen und Größen,");
+  lines.push("aber keine gespeicherten Schreibwerte. Ein Treffer beweist");
+  lines.push("daher noch nicht, dass gültige LCD-Pixeldaten geschrieben wurden.");
+
+  return lines.join("\n");
 }
 
-function draw() {
-  const r = emu.getRegisters();
-  const psw = r.psw;
+function drawLCDBufferDiagnostics(){
+  const d=emu.getLCDBufferDiagnostics();
+  const rows=[];
 
-  paintPixels(statusCtx, r.lcdSfrPixels, 96, 1, 0);
-  paintPixels(ctx, r.lcdSfrPixels, 96, 31, 96);
+  for(let row=0;row<32;row++){
+    const bytes=d.bytes.slice(row*12,row*12+12);
+    rows.push("Zeile "+String(row).padStart(2,"0")+": "+bytes.map(v=>hex(v)).join(" "));
+  }
 
-  const ramPixels = emu.readLCD();
-  paintPixels(ramCtx, ramPixels, 96, 32);
+  lcdBufferOutput.textContent=
+    "LCD-RAM-STATISTIK\n"+
+    "=================\n"+
+    "Speichersegment: 0\n"+
+    "Startadresse: 80E0H\n"+
+    "Bilddatenbytes: 384\n"+
+    "Nicht-null-Bytes: "+d.nonzeroBytes+" von 384\n"+
+    "Aktive Bits/Pixel: "+d.activePixels+" von 3072\n"+
+    "Leere Bytes: "+(384-d.nonzeroBytes)+"\n\n"+
+    "ROHDATEN (HEX)\n"+
+    "==============\n"+
+    rows.join("\n");
+}
 
-  const gpText = r.gpRegisters.map((value, i) =>
-    "R" + i.toString().padStart(2, "0") + ": " + hex(value) + "H"
+function draw(){
+  const r=emu.getRegisters();
+  const psw=r.psw;
+
+  paintPixels(statusCtx,r.lcdSfrPixels,96,1,0);
+  paintPixels(ctx,r.lcdSfrPixels,96,31,96);
+  paintPixels(ramCtx,emu.readLCD(),96,32);
+
+  const gpText=r.gpRegisters.map((value,i)=>
+    "R"+i.toString().padStart(2,"0")+": "+hex(value)+"H"
   ).join("   ");
 
-  regs.textContent =
-    "PC: " + hex(r.pc, 4) + "H\n" +
-    "Nächster Befehl: " + hex(r.nextInstruction, 4) + "H\n" +
-    "CSR: " + r.csr + "\n" +
-    "DSR: " + r.dsr + "\n" +
-
-    "\nAllgemeine CPU-Register:\n" +
-    gpText + "\n" +
-    "R6: " + hex(r.r6) + "H\n" +
-    "ER4: " + hex(r.er4, 4) + "H\n" +
-    "FP (ER14): " + hex(r.fp, 4) + "H\n" +
-
-    "\nAdress- und Speicherdiagnose:\n" +
-    "EA: " + hex(r.ea, 4) + "H\n" +
-    "ER2: " + hex(r.er2, 4) + "H\n" +
-    "Speicherinhalt an DSR:EA: " +
-    hex(r.memoryAtEa, 4) + "H\n" +
-    "(Speicher-Lesevorschau an der aktuellen Adresse.)\n" +
-
-    "\nLetzter CPU-Speicher-Lesezugriff:\n" +
-    "Adresse: " + hex(r.lastReadAddress, 6) + "H\n" +
-    "Lesegröße: " + r.lastReadSize + " Byte\n" +
-    "Lesezugriff erfolgreich: " +
-    (r.lastReadSuccess ? "Ja" : "Nein / nicht bestätigt") + "\n" +
-    "(Größe 0 bedeutet: kein Lesezugriff im letzten Schritt.)\n" +
-
-    "\nStatusregister PSW:\n" +
-    "PSW: " + hex(psw) + "H (" + psw + ")\n" +
-    "Carry (C): " + ((psw >> 7) & 1) + "\n" +
-    "Zero (Z): " + ((psw >> 6) & 1) + "\n" +
-    "Sign (S): " + ((psw >> 5) & 1) + "\n" +
-    "Overflow (OV): " + ((psw >> 4) & 1) + "\n" +
-    "Half-Carry (HC): " + ((psw >> 2) & 1) + "\n" +
-
-    "\nDisplay-Steuerregister:\n" +
-    "SFR 30H: " + r.sfr30 + "\n" +
-    "SFR 31H: " + r.sfr31 + "\n" +
-    "SFR 32H: " + r.sfr32 + "\n" +
-    "SFR 33H: " + r.sfr33 + "\n" +
-
-    "\nReset-Speicherdiagnose:\n" +
-    "Adresse 7FFEH: " + hex(r.resetMemoryValue, 4) +
-    "H (Soll: 44FFH)\n" +
-
-    "\nLetzter CPU-Schreibzugriff:\n" +
-    "Adresse: " + hex(r.lastWriteAddress, 6) + "H\n" +
-    "Schreibgröße: " + r.lastWriteSize + " Byte\n" +
-    "Schreibzugriff erfolgreich: " +
-    (r.lastWriteSuccess ? "Ja" : "Nein / nicht bestätigt") + "\n" +
-    "(Größe 0 bedeutet: kein Schreibzugriff im letzten Schritt.)\n" +
-
-    "\nBisherige LCD-Diagnose:\n" +
-    "LCD-Schreibzugriffe: " + r.lcdWrites + "\n" +
-    "SFR-Schreibzugriffe: " + r.sfrWrites + "\n" +
-    "Größter SFR-Schreibwert: " + r.sfrMaxValue +
-    " (0x" + hex(r.sfrMaxValue) + ")\n" +
-    "Aktive SFR-Pixel: " + r.sfrActivePixels + "\n" +
-
-    "\nBisheriger LCD-RAM (SFR):\n" +
-    r.lcdRamBytes.map((v, i) =>
-      hex(v) + ((i % 12 === 11) ? "\n" : " ")
-    ).join("") +
-
-    "\nBisheriger LCD-Puffer:\n" +
-    r.lcdBytes.map((v, i) =>
-      hex(v) + ((i % 12 === 11) ? "\n" : " ")
-    ).join("");
+  regs.textContent=
+    "PC: "+hex(r.pc,4)+"H\n"+
+    "Nächster Befehl: "+hex(r.nextInstruction,4)+"H\n"+
+    "CSR: "+r.csr+"\n"+
+    "DSR: "+r.dsr+"\n"+
+    "\nAllgemeine CPU-Register:\n"+gpText+"\n"+
+    "R6: "+hex(r.r6)+"H\n"+
+    "ER4: "+hex(r.er4,4)+"H\n"+
+    "FP (ER14): "+hex(r.fp,4)+"H\n"+
+    "\nEA: "+hex(r.ea,4)+"H\n"+
+    "ER2: "+hex(r.er2,4)+"H\n"+
+    "Speicherinhalt an DSR:EA: "+hex(r.memoryAtEa,4)+"H\n"+
+    "\nLetzter CPU-Lesezugriff:\n"+
+    "Adresse: "+hex(r.lastReadAddress,6)+"H\n"+
+    "Größe: "+r.lastReadSize+" Byte\n"+
+    "Erfolg: "+(r.lastReadSuccess?"Ja":"Nicht bestätigt")+"\n"+
+    "\nPSW: "+hex(psw)+"H ("+psw+")\n"+
+    "Carry: "+((psw>>7)&1)+" Zero: "+((psw>>6)&1)+
+    " Sign: "+((psw>>5)&1)+" Overflow: "+((psw>>4)&1)+
+    " Half-Carry: "+((psw>>2)&1)+"\n"+
+    "\nDisplay-Steuerregister:\n"+
+    "SFR 30H: "+r.sfr30+"\n"+
+    "SFR 31H: "+r.sfr31+"\n"+
+    "SFR 32H: "+r.sfr32+"\n"+
+    "SFR 33H: "+r.sfr33+"\n"+
+    "\nReset-Speicherwert 7FFEH: "+hex(r.resetMemoryValue,4)+"H\n"+
+    "\nLetzter CPU-Schreibzugriff:\n"+
+    "Adresse: "+hex(r.lastWriteAddress,6)+"H\n"+
+    "Größe: "+r.lastWriteSize+" Byte\n"+
+    "Erfolg: "+(r.lastWriteSuccess?"Ja":"Nicht bestätigt")+"\n"+
+    "\nBisherige LCD-Diagnose:\n"+
+    "LCD-Schreibzugriffe: "+r.lcdWrites+"\n"+
+    "SFR-Schreibzugriffe: "+r.sfrWrites+"\n"+
+    "Aktive SFR-Pixel: "+r.sfrActivePixels+"\n";
 
   drawLCDBufferDiagnostics();
 }
 
-function analyzeTrace(entries) {
-  const branches = [];
-  const reads = [];
-  const writes = [];
-  let segmentChanges = 0;
-  let pcChanges = 0;
+function analyzeTrace(entries){
+  const reads=entries.filter(e=>e.readSize>0);
+  const writes=entries.filter(e=>e.writeSize>0);
+  let segmentChanges=0;
+  let pcChanges=0;
 
-  for (const entry of entries) {
-    if (entry.pcAfter !== ((entry.pcBefore + 2) & 0xffff)) {
-      pcChanges++;
-      branches.push(entry);
-    }
-
-    if (entry.csrBefore !== entry.csrAfter) {
-      segmentChanges++;
-    }
-
-    if (entry.readSize > 0) {
-      reads.push(entry);
-    }
-
-    if (entry.writeSize > 0) {
-      writes.push(entry);
-    }
+  for(const e of entries){
+    if(e.pcAfter!==((e.pcBefore+2)&0xffff))pcChanges++;
+    if(e.csrBefore!==e.csrAfter)segmentChanges++;
   }
 
-  const lines = [
+  const lines=[
     "CPU-AUFZEICHNUNG",
     "================",
-    "Aufgezeichnete Schritte: " + entries.length,
-    "PC-Abweichungen vom normalen +2-Fortschritt: " + pcChanges,
-    "CSR-Änderungen: " + segmentChanges,
-    "Registrierte Lesezugriffe: " + reads.length,
-    "Registrierte Schreibzugriffe: " + writes.length,
+    "Aufgezeichnete Schritte: "+entries.length,
+    "PC-Abweichungen vom +2-Fortschritt: "+pcChanges,
+    "CSR-Änderungen: "+segmentChanges,
+    "Registrierte Lesezugriffe: "+reads.length,
+    "Registrierte Schreibzugriffe: "+writes.length,
     "",
     "LETZTE 100 CPU-SCHRITTE",
     "======================="
   ];
 
-  const recent = entries.slice(-100);
+  for(const e of entries.slice(-100)){
+    let line=
+      "CSR "+e.csrBefore+
+      " PC "+hex(e.pcBefore,4)+
+      " "+hex(e.instruction,4)+
+      " -> CSR "+e.csrAfter+
+      " PC "+hex(e.pcAfter,4)+
+      " PSW "+hex(e.psw)+
+      " DSR "+hex(e.dsr)+
+      " R6 "+hex(e.r6)+
+      " ER4 "+hex(e.er4,4)+
+      " FP "+hex(e.fp,4);
 
-  for (const e of recent) {
-    let line =
-      "CSR " + e.csrBefore +
-      " PC " + hex(e.pcBefore, 4) +
-      "  " + hex(e.instruction, 4) +
-      " -> CSR " + e.csrAfter +
-      " PC " + hex(e.pcAfter, 4) +
-      " PSW " + hex(e.psw) +
-      " DSR " + hex(e.dsr) +
-      " R6 " + hex(e.r6) +
-      " ER4 " + hex(e.er4, 4) +
-      " FP " + hex(e.fp, 4);
-
-    if (e.readSize > 0) {
-      line += "  READ " + hex(e.readAddress, 6) +
-        " (" + e.readSize + " B, " +
-        (e.readSuccess ? "OK" : "nicht bestätigt") + ")";
+    if(e.readSize>0){
+      line+=" READ "+hex(e.readAddress,6)+" ("+e.readSize+" B)";
     }
-
-    if (e.writeSize > 0) {
-      line += "  WRITE " + hex(e.writeAddress, 6) +
-        " (" + e.writeSize + " B, " +
-        (e.writeSuccess ? "OK" : "nicht bestätigt") + ")";
+    if(e.writeSize>0){
+      line+=" WRITE "+hex(e.writeAddress,6)+" ("+e.writeSize+" B)";
     }
-
     lines.push(line);
   }
 
   lines.push("");
-  lines.push("HINWEIS");
-  lines.push("Die PC-Abweichung ist ein Hinweis auf Verzweigungen,");
-  lines.push("aber nicht jede Abweichung ist automatisch ein Fehler.");
-  lines.push("ER4 und FP werden aus jeweils zwei Registerbytes gebildet.");
+  lines.push("Die PC-Abweichung ist ein Hinweis auf Verzweigungen.");
+  lines.push("Sie ist nicht automatisch ein Fehler.");
 
   return lines.join("\n");
 }
 
-try {
-  emu = await createFx5800P();
-
-  status.textContent = "WebAssembly-Kern initialisiert.";
-  step.disabled = false;
-  reset.disabled = false;
-  trace.disabled = false;
-
+try{
+  emu=await createFx5800P();
+  status.textContent="WebAssembly-Kern initialisiert.";
+  step.disabled=false;
+  reset.disabled=false;
+  trace.disabled=false;
   draw();
 
-  step.onclick = () => {
+  step.onclick=()=>{
     emu.step(1);
     draw();
   };
 
-  reset.onclick = () => {
+  reset.onclick=()=>{
     emu.reset();
-    lastTrace = [];
-    traceSummary.textContent = "CPU zurückgesetzt. Keine aktuelle Aufzeichnung.";
-    traceOutput.textContent = "Die Analyse erscheint hier.";
+    lastTrace=[];
+    traceSummary.textContent="CPU zurückgesetzt. Keine aktuelle Aufzeichnung.";
+    traceOutput.textContent="Die Analyse erscheint hier.";
+    lcdWriteOutput.textContent="Noch keine CPU-Aufzeichnung vorhanden.";
     draw();
   };
 
-  trace.onclick = () => {
-    trace.disabled = true;
-    step.disabled = true;
-    reset.disabled = true;
+  trace.onclick=()=>{
+    trace.disabled=true;
+    step.disabled=true;
+    reset.disabled=true;
 
-    try {
-      const count = Number(traceCount.value);
-      lastTrace = emu.runTrace(count);
-
-      traceSummary.textContent =
-        lastTrace.length + " CPU-Schritte aufgezeichnet.";
-
-      traceOutput.textContent = analyzeTrace(lastTrace);
+    try{
+      lastTrace=emu.runTrace(Number(traceCount.value));
+      traceSummary.textContent=lastTrace.length+" CPU-Schritte aufgezeichnet.";
+      traceOutput.textContent=analyzeTrace(lastTrace);
+      lcdWriteOutput.textContent=analyzeLCDWrites(lastTrace);
       draw();
-    } catch (error) {
-      traceSummary.textContent =
-        "Fehler bei der Aufzeichnung: " + error.message;
-    } finally {
-      trace.disabled = false;
-      step.disabled = false;
-      reset.disabled = false;
+    }catch(error){
+      traceSummary.textContent="Fehler bei der Aufzeichnung: "+error.message;
+    }finally{
+      trace.disabled=false;
+      step.disabled=false;
+      reset.disabled=false;
     }
   };
-
-} catch (error) {
-  status.textContent = "Ladefehler: " + error.message;
-  status.style.color = "#ffb6a8";
+}catch(error){
+  status.textContent="Ladefehler: "+error.message;
+  status.style.color="#ffb6a8";
 }
 </script>
 </body>
