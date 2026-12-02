@@ -103,6 +103,9 @@ export async function createFx5800P({
           (_, reg) => value(15 + reg)
         );
 
+        const writeValueLow = value(31);
+        const writeValueHigh = value(32);
+
         entries.push({
           pcBefore: value(0),
           instruction: value(1),
@@ -122,6 +125,9 @@ export async function createFx5800P({
           writeAddress: value(12),
           writeSize: value(13),
           writeSuccess: value(14),
+
+          writeValueLow,
+          writeValueHigh,
 
           registers,
 
