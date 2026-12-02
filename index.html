@@ -161,6 +161,9 @@ function draw() {
 
     "\nAllgemeine CPU-Register:\n" +
     gpText + "\n" +
+    "R6: " + hex(r.r6) + "H\n" +
+    "ER4: " + hex(r.er4, 4) + "H\n" +
+    "FP (ER14): " + hex(r.fp, 4) + "H\n" +
 
     "\nAdress- und Speicherdiagnose:\n" +
     "EA: " + hex(r.ea, 4) + "H\n" +
@@ -223,7 +226,6 @@ function analyzeTrace(entries) {
   const branches = [];
   const reads = [];
   const writes = [];
-  const changedRegisters = new Set();
   let segmentChanges = 0;
   let pcChanges = 0;
 
@@ -244,12 +246,6 @@ function analyzeTrace(entries) {
     if (entry.writeSize > 0) {
       writes.push(entry);
     }
-
-    entry.registers.forEach((value, index) => {
-      if (value !== undefined) {
-        changedRegisters.add(index);
-      }
-    });
   }
 
   const lines = [
@@ -274,7 +270,11 @@ function analyzeTrace(entries) {
       "  " + hex(e.instruction, 4) +
       " -> CSR " + e.csrAfter +
       " PC " + hex(e.pcAfter, 4) +
-      " PSW " + hex(e.psw);
+      " PSW " + hex(e.psw) +
+      " DSR " + hex(e.dsr) +
+      " R6 " + hex(e.r6) +
+      " ER4 " + hex(e.er4, 4) +
+      " FP " + hex(e.fp, 4);
 
     if (e.readSize > 0) {
       line += "  READ " + hex(e.readAddress, 6) +
@@ -295,6 +295,7 @@ function analyzeTrace(entries) {
   lines.push("HINWEIS");
   lines.push("Die PC-Abweichung ist ein Hinweis auf Verzweigungen,");
   lines.push("aber nicht jede Abweichung ist automatisch ein Fehler.");
+  lines.push("ER4 und FP werden aus jeweils zwei Registerbytes gebildet.");
 
   return lines.join("\n");
 }
