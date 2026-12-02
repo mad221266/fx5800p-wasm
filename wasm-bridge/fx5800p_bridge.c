@@ -9,7 +9,7 @@
 #include "u8_emu/src/core/regs.h"
 
 #define FX_TRACE_MAX 5000
-#define FX_TRACE_FIELDS 31
+#define FX_TRACE_FIELDS 33
 
 struct fx_trace_entry {
     uint32_t value[FX_TRACE_FIELDS];
@@ -60,11 +60,6 @@ static void clear_lcd_diagnostics(void) {
     sfr_max_value = 0;
 }
 
-/*
- * Vorläufige bisherige SFR-LCD-Diagnose.
- * Die separate RAM-Diagnose für den FX-5800P-Bildspeicher
- * befindet sich weiter unten in fx_lcd_buffer_byte().
- */
 static void refresh_lcd_from_ram(void) {
     for (unsigned y = 0; y < 32; ++y) {
         for (unsigned byte_x = 0; byte_x < 12; ++byte_x) {
@@ -288,6 +283,35 @@ uint32_t fx_trace_run(uint32_t count) {
         entry->value[13] = core.last_write_size;
         entry->value[14] = core.last_write_success ? 1 : 0;
 
+        /*
+         * Den gerade beschriebenen Speicherinhalt zurücklesen.
+         * Der Wert wird in zwei 32-Bit-Hälften gespeichert.
+         */
+        uint64_t write_value = 0;
+
+        if (core.last_write_success &&
+            core.last_write_size > 0 &&
+            core.last_write_size <= 8) {
+            uint8_t write_segment =
+                (uint8_t)(core.last_write >> 16);
+
+            uint16_t write_offset =
+                (uint16_t)core.last_write;
+
+            write_value = read_mem_data(
+                &core,
+                write_segment,
+                write_offset,
+                core.last_write_size
+            );
+        }
+
+        entry->value[31] =
+            (uint32_t)(write_value & 0xffffffffu);
+
+        entry->value[32] =
+            (uint32_t)(write_value >> 32);
+
         for (uint32_t reg = 0; reg < 16; ++reg) {
             entry->value[15 + reg] = core.regs.gp[reg];
         }
@@ -488,9 +512,6 @@ uint32_t fx_last_read_success(void) {
  * 32 Zeilen, je 12 verwendete Bytes.
  * Der Abstand zwischen den Zeilen beträgt 0x10 Bytes.
  * Segment 0, Startadresse 0x80E0.
- *
- * Diese Funktionen lesen nur den Speicher und verändern
- * weder CPU-Zustand noch die bisherige LCD-Darstellung.
  */
 uint32_t fx_lcd_buffer_byte(uint32_t index) {
     if (index >= 384) return 0;
