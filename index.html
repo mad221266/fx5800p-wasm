@@ -73,6 +73,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#222a2c;padding:12px;
 <h2>Schreibzugriffe auf den LCD-RAM</h2>
 <pre id="lcdWriteOutput">Noch keine CPU-Aufzeichnung vorhanden.</pre>
 
+<h2>Alle aufgezeichneten Speicher-Schreibwerte</h2>
+<pre id="memoryWriteOutput">Noch keine CPU-Aufzeichnung vorhanden.</pre>
+
 <p class="small">Technischer Portierungstest. Die vollständige Emulation, Tastatursteuerung und LCD-Darstellung sind noch nicht validiert.</p>
 
 <script type="module">
@@ -88,6 +91,7 @@ const ramCtx=ramCanvas.getContext("2d");
 const regs=document.querySelector("#regs");
 const lcdBufferOutput=document.querySelector("#lcdBufferOutput");
 const lcdWriteOutput=document.querySelector("#lcdWriteOutput");
+const memoryWriteOutput=document.querySelector("#memoryWriteOutput");
 const step=document.querySelector("#step");
 const reset=document.querySelector("#reset");
 const trace=document.querySelector("#trace");
@@ -112,6 +116,15 @@ function paintPixels(context,pixels,width,height,offset=0){
 
 function hex(value,digits=2){
   return Number(value).toString(16).toUpperCase().padStart(digits,"0");
+}
+
+function writeValueHex(e){
+  const size=e.writeSize;
+  if(!size)return "–";
+  const low=BigInt(e.writeValueLow>>>0);
+  const high=BigInt(e.writeValueHigh>>>0);
+  const combined=low|(high<<32n);
+  return combined.toString(16).toUpperCase().padStart(size*2,"0").slice(-size*2);
 }
 
 function isLCDByteAddress(address){
@@ -156,7 +169,6 @@ function analyzeLCDWrites(entries){
       matchingWrites++;
       matchingBytes+=touched.length;
       if(e.writeSuccess)successfulWrites++;
-
       hits.push({
         step:i+1,
         pc:e.pcBefore,
@@ -164,6 +176,7 @@ function analyzeLCDWrites(entries){
         address:offset,
         size:e.writeSize,
         success:e.writeSuccess,
+        value:writeValueHex(e),
         touched
       });
     }
@@ -173,10 +186,10 @@ function analyzeLCDWrites(entries){
     "LCD-SCHREIBZUGRIFFSANALYSE",
     "==========================",
     "Aufgezeichnete CPU-Schritte: "+entries.length,
-    "Schreibzugriffe insgesamt im LCD-Bereich: "+matchingWrites,
-    "Davon als erfolgreich markiert: "+successfulWrites,
-    "Getroffene Bilddatenbytes (einschließlich Wiederholungen): "+matchingBytes,
-    "Unterschiedliche getroffene Bilddatenadressen: "+addresses.size+" von 384",
+    "Schreibzugriffe im LCD-Bereich: "+matchingWrites,
+    "Davon erfolgreich markiert: "+successfulWrites,
+    "Getroffene Bilddatenbytes: "+matchingBytes,
+    "Unterschiedliche Bilddatenadressen: "+addresses.size+" von 384",
     "",
     "ZEILENÜBERSICHT",
     "==============="
@@ -203,17 +216,85 @@ function analyzeLCDWrites(entries){
         " Befehl "+hex(h.instruction,4)+"H"+
         " Adresse "+hex(h.address,4)+"H"+
         " Größe "+h.size+" Byte"+
+        " Wert "+h.value+"H"+
         " "+(h.success?"Erfolg gemeldet":"Erfolg nicht bestätigt")+
         " | Bildbytes: "+h.touched.map(a=>hex(a,4)).join(", ")
       );
     }
   }
 
-  lines.push("");
-  lines.push("Hinweis: Die Aufzeichnung enthält Schreibadressen und Größen,");
-  lines.push("aber keine gespeicherten Schreibwerte. Ein Treffer beweist");
-  lines.push("daher noch nicht, dass gültige LCD-Pixeldaten geschrieben wurden.");
+  return lines.join("\n");
+}
 
+function analyzeMemoryWrites(entries){
+  const writes=entries.filter(e=>e.writeSize>0);
+  const segmentCounts={};
+  const addressCounts={};
+  const valueCounts={};
+  const lines=[
+    "SPEICHER-SCHREIBZUGRIFFE",
+    "========================",
+    "Alle Schreibzugriffe: "+writes.length,
+    "Erfolgreich markierte Schreibzugriffe: "+
+      writes.filter(e=>e.writeSuccess).length,
+    ""
+  ];
+
+  for(const e of writes){
+    const segment=(e.writeAddress>>>16)&0xff;
+    const offset=e.writeAddress&0xffff;
+    const key=hex(segment,2);
+    segmentCounts[key]=(segmentCounts[key]||0)+1;
+
+    const addressKey=hex(e.writeAddress,6);
+    addressCounts[addressKey]=(addressCounts[addressKey]||0)+1;
+
+    const value=writeValueHex(e);
+    const valueKey=e.writeSize+" Byte: "+value+"H";
+    valueCounts[valueKey]=(valueCounts[valueKey]||0)+1;
+  }
+
+  lines.push("SCHREIBZUGRIFFE NACH SEGMENT");
+  lines.push("============================");
+  const segments=Object.entries(segmentCounts).sort((a,b)=>b[1]-a[1]);
+  if(!segments.length)lines.push("Keine Schreibzugriffe aufgezeichnet.");
+  for(const [segment,count] of segments){
+    lines.push("Segment "+segment+"H: "+count);
+  }
+
+  lines.push("");
+  lines.push("HÄUFIGSTE SCHREIBADRESSEN");
+  lines.push("========================");
+  const addresses=Object.entries(addressCounts).sort((a,b)=>b[1]-a[1]).slice(0,30);
+  for(const [address,count] of addresses){
+    lines.push(address+"H: "+count+" Zugriffe");
+  }
+
+  lines.push("");
+  lines.push("HÄUFIGSTE GESCHRIEBENE WERTE");
+  lines.push("============================");
+  const values=Object.entries(valueCounts).sort((a,b)=>b[1]-a[1]).slice(0,25);
+  for(const [value,count] of values){
+    lines.push(value+": "+count+" Mal");
+  }
+
+  lines.push("");
+  lines.push("LETZTE 60 SCHREIBZUGRIFFE");
+  lines.push("========================");
+  for(const e of writes.slice(-60)){
+    lines.push(
+      "PC "+hex(e.pcBefore,4)+"H"+
+      " Befehl "+hex(e.instruction,4)+"H"+
+      " Segment:Adresse "+hex(e.writeAddress,6)+"H"+
+      " Größe "+e.writeSize+" Byte"+
+      " Wert "+writeValueHex(e)+"H"+
+      " "+(e.writeSuccess?"OK":"nicht bestätigt")
+    );
+  }
+
+  lines.push("");
+  lines.push("Hinweis: Der Wert wurde unmittelbar nach dem CPU-Schreibzugriff");
+  lines.push("aus derselben Speicheradresse zurückgelesen.");
   return lines.join("\n");
 }
 
@@ -331,7 +412,8 @@ function analyzeTrace(entries){
       line+=" READ "+hex(e.readAddress,6)+" ("+e.readSize+" B)";
     }
     if(e.writeSize>0){
-      line+=" WRITE "+hex(e.writeAddress,6)+" ("+e.writeSize+" B)";
+      line+=" WRITE "+hex(e.writeAddress,6)+
+        " ("+e.writeSize+" B, Wert "+writeValueHex(e)+"H)";
     }
     lines.push(line);
   }
@@ -362,6 +444,7 @@ try{
     traceSummary.textContent="CPU zurückgesetzt. Keine aktuelle Aufzeichnung.";
     traceOutput.textContent="Die Analyse erscheint hier.";
     lcdWriteOutput.textContent="Noch keine CPU-Aufzeichnung vorhanden.";
+    memoryWriteOutput.textContent="Noch keine CPU-Aufzeichnung vorhanden.";
     draw();
   };
 
@@ -375,6 +458,7 @@ try{
       traceSummary.textContent=lastTrace.length+" CPU-Schritte aufgezeichnet.";
       traceOutput.textContent=analyzeTrace(lastTrace);
       lcdWriteOutput.textContent=analyzeLCDWrites(lastTrace);
+      memoryWriteOutput.textContent=analyzeMemoryWrites(lastTrace);
       draw();
     }catch(error){
       traceSummary.textContent="Fehler bei der Aufzeichnung: "+error.message;
