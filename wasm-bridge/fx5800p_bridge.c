@@ -51,6 +51,17 @@ static bool pressed[8][8];
 static struct fx_trace_entry trace_buffer[FX_TRACE_MAX];
 static uint32_t trace_count;
 
+static uint32_t read_lcd_byte(unsigned row, unsigned col) {
+    if (row >= 32 || col >= 12) return 0;
+
+    return (uint32_t)read_mem_data(
+        &core,
+        0,
+        0x80e0u + row * 0x10u + col,
+        1
+    );
+}
+
 static void clear_lcd_diagnostics(void) {
     memset(lcd, 0, sizeof(lcd));
     memset(lcd_sfr, 0, sizeof(lcd_sfr));
@@ -60,11 +71,17 @@ static void clear_lcd_diagnostics(void) {
     sfr_max_value = 0;
 }
 
+/*
+ * Original FX-5800P display buffer:
+ * Datenspeicher Segment 0, Startadresse 0x80E0.
+ * 32 Zeilen mit jeweils 12 Nutzbytes.
+ * Der Abstand zwischen den Zeilen beträgt 0x10 Bytes.
+ */
 static void refresh_lcd_from_ram(void) {
     for (unsigned y = 0; y < 32; ++y) {
         for (unsigned byte_x = 0; byte_x < 12; ++byte_x) {
             uint8_t value =
-                cfg.sfr[0x800u + y * 0x10u + byte_x];
+                (uint8_t)read_lcd_byte(y, byte_x);
 
             for (unsigned b = 0; b < 8; ++b) {
                 uint8_t pixel =
@@ -102,33 +119,6 @@ static uint8_t mask_3_bits(uint16_t addr, uint8_t value) {
 static uint8_t mask_5_bits(uint16_t addr, uint8_t value) {
     (void)addr;
     return value & 0x1f;
-}
-
-static uint8_t screen_write(uint16_t addr, uint8_t value) {
-    unsigned rel = (unsigned)addr - 0x800u;
-    unsigned y = rel / 0x10u;
-    unsigned byte_x = rel % 0x10u;
-
-    if (y < 32 && byte_x < 12) {
-        sfr_write_count++;
-
-        if (value > sfr_max_value) {
-            sfr_max_value = value;
-        }
-
-        lcd_write_count++;
-
-        unsigned x = byte_x * 8u;
-
-        for (unsigned b = 0; b < 8; ++b) {
-            uint8_t pixel =
-                (value & (1u << (7u - b))) ? 3 : 0;
-
-            lcd_sfr[y][x + b] = pixel;
-        }
-    }
-
-    return value;
 }
 
 static void update_keyboard(void) {
@@ -218,13 +208,6 @@ int fx_init(
     cfg.sfr_write[0x32] = mask_5_bits;
     cfg.sfr_write[0x33] = mask_3_bits;
 
-    for (unsigned row = 0; row < 32; ++row) {
-        for (unsigned col = 0; col < 12; ++col) {
-            cfg.sfr_write[0x800 + row * 0x10 + col] =
-                screen_write;
-        }
-    }
-
     reset_fx_core();
 
     return 0;
@@ -266,7 +249,6 @@ uint32_t fx_trace_run(uint32_t count) {
 
         core_step(&cfg, &core);
         update_keyboard();
-        refresh_lcd_from_ram();
 
         entry->value[3] = core.regs.pc;
         entry->value[4] = core.regs.csr;
@@ -275,6 +257,11 @@ uint32_t fx_trace_run(uint32_t count) {
         entry->value[7] = core.regs.ea;
         entry->value[8] = read_reg_er(&core, 2);
 
+        /*
+         * CPU-Speicherzugriffe zuerst sichern.
+         * Das spätere Auslesen des LCD-Puffers darf diese
+         * Metadaten nicht überschreiben.
+         */
         entry->value[9] = core.last_read;
         entry->value[10] = core.last_read_size;
         entry->value[11] = core.last_read_success ? 1 : 0;
@@ -317,6 +304,11 @@ uint32_t fx_trace_run(uint32_t count) {
         }
 
         trace_count++;
+
+        /*
+         * LCD erst nach dem Sichern der CPU-Zugriffe lesen.
+         */
+        refresh_lcd_from_ram();
     }
 
     return trace_count;
@@ -464,13 +456,14 @@ uint32_t fx_last_write_success(void) {
     return core.last_write_success ? 1 : 0;
 }
 
+/* Kompatibilitätsfunktion: liefert jetzt echte LCD-RAM-Bytes. */
 uint32_t fx_lcd_ram_byte(uint32_t index) {
     if (index >= 384) return 0;
 
     unsigned row = index / 12;
     unsigned col = index % 12;
 
-    return cfg.sfr[0x800u + row * 0x10u + col];
+    return read_lcd_byte(row, col);
 }
 
 uint32_t fx_gp_register(uint32_t index) {
@@ -510,7 +503,7 @@ uint32_t fx_last_read_success(void) {
 /*
  * FX-5800P display RAM:
  * 32 Zeilen, je 12 verwendete Bytes.
- * Der Abstand zwischen den Zeilen beträgt 0x10 Bytes.
+ * Zeilenabstand 0x10 Bytes.
  * Segment 0, Startadresse 0x80E0.
  */
 uint32_t fx_lcd_buffer_byte(uint32_t index) {
@@ -519,12 +512,7 @@ uint32_t fx_lcd_buffer_byte(uint32_t index) {
     unsigned row = index / 12u;
     unsigned col = index % 12u;
 
-    return (uint32_t)read_mem_data(
-        &core,
-        0,
-        0x80e0u + row * 0x10u + col,
-        1
-    );
+    return read_lcd_byte(row, col);
 }
 
 uint32_t fx_lcd_buffer_nonzero_bytes(void) {
@@ -532,14 +520,7 @@ uint32_t fx_lcd_buffer_nonzero_bytes(void) {
 
     for (unsigned row = 0; row < 32; ++row) {
         for (unsigned col = 0; col < 12; ++col) {
-            uint32_t value = (uint32_t)read_mem_data(
-                &core,
-                0,
-                0x80e0u + row * 0x10u + col,
-                1
-            );
-
-            if (value != 0) {
+            if (read_lcd_byte(row, col) != 0) {
                 count++;
             }
         }
@@ -553,12 +534,8 @@ uint32_t fx_lcd_buffer_active_pixels(void) {
 
     for (unsigned row = 0; row < 32; ++row) {
         for (unsigned col = 0; col < 12; ++col) {
-            uint8_t value = (uint8_t)read_mem_data(
-                &core,
-                0,
-                0x80e0u + row * 0x10u + col,
-                1
-            );
+            uint8_t value =
+                (uint8_t)read_lcd_byte(row, col);
 
             for (unsigned bit = 0; bit < 8; ++bit) {
                 if (value & (1u << bit)) {
