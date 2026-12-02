@@ -61,10 +61,9 @@ static void clear_lcd_diagnostics(void) {
 }
 
 /*
- * FX-5800P LCD:
- * Die Bilddaten liegen in den SFR-Registern ab Offset 0x800.
- * Eine Zeile belegt 0x10 Bytes, davon werden 12 Bytes genutzt.
- * Das Display hat 32 Zeilen mit je 96 Pixeln.
+ * Vorläufige bisherige SFR-LCD-Diagnose.
+ * Die separate RAM-Diagnose für den FX-5800P-Bildspeicher
+ * befindet sich weiter unten in fx_lcd_buffer_byte().
  */
 static void refresh_lcd_from_ram(void) {
     for (unsigned y = 0; y < 32; ++y) {
@@ -482,4 +481,71 @@ uint32_t fx_last_read_size(void) {
 
 uint32_t fx_last_read_success(void) {
     return core.last_read_success ? 1 : 0;
+}
+
+/*
+ * FX-5800P display RAM:
+ * 32 Zeilen, je 12 verwendete Bytes.
+ * Der Abstand zwischen den Zeilen beträgt 0x10 Bytes.
+ * Segment 0, Startadresse 0x80E0.
+ *
+ * Diese Funktionen lesen nur den Speicher und verändern
+ * weder CPU-Zustand noch die bisherige LCD-Darstellung.
+ */
+uint32_t fx_lcd_buffer_byte(uint32_t index) {
+    if (index >= 384) return 0;
+
+    unsigned row = index / 12u;
+    unsigned col = index % 12u;
+
+    return (uint32_t)read_mem_data(
+        &core,
+        0,
+        0x80e0u + row * 0x10u + col,
+        1
+    );
+}
+
+uint32_t fx_lcd_buffer_nonzero_bytes(void) {
+    uint32_t count = 0;
+
+    for (unsigned row = 0; row < 32; ++row) {
+        for (unsigned col = 0; col < 12; ++col) {
+            uint32_t value = (uint32_t)read_mem_data(
+                &core,
+                0,
+                0x80e0u + row * 0x10u + col,
+                1
+            );
+
+            if (value != 0) {
+                count++;
+            }
+        }
+    }
+
+    return count;
+}
+
+uint32_t fx_lcd_buffer_active_pixels(void) {
+    uint32_t count = 0;
+
+    for (unsigned row = 0; row < 32; ++row) {
+        for (unsigned col = 0; col < 12; ++col) {
+            uint8_t value = (uint8_t)read_mem_data(
+                &core,
+                0,
+                0x80e0u + row * 0x10u + col,
+                1
+            );
+
+            for (unsigned bit = 0; bit < 8; ++bit) {
+                if (value & (1u << bit)) {
+                    count++;
+                }
+            }
+        }
+    }
+
+    return count;
 }
