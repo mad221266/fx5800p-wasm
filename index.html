@@ -54,7 +54,7 @@ pre{
   <canvas id="lcd" width="96" height="31"></canvas>
 </div>
 
-<p class="small">RAM-Diagnosebild:</p>
+<p class="small">Bisheriges RAM-Diagnosebild:</p>
 <div class="lcd">
   <canvas id="ramLcd" width="96" height="32"></canvas>
 </div>
@@ -88,6 +88,14 @@ und Speicherzugriffen aufgezeichnet.
 <h2>CPU-Diagnose</h2>
 <pre id="regs">CPU-Register: –</pre>
 
+<h2>Echter LCD-RAM-Bereich</h2>
+<p class="small">
+Separater Speicher-Scan: Segment 0, Startadresse 80E0H.
+32 Zeilen mit je 12 Bilddatenbytes und einem Zeilenabstand von 10H.
+Diese Messung liest den Speicher direkt und verändert ihn nicht.
+</p>
+<pre id="lcdBufferOutput">LCD-RAM-Diagnose wird vorbereitet …</pre>
+
 <p class="small">
 Technischer Portierungstest. Die vollständige Emulation,
 Tastatursteuerung und LCD-Darstellung sind noch nicht validiert.
@@ -110,6 +118,7 @@ const ramCanvas = document.querySelector("#ramLcd");
 const ramCtx = ramCanvas.getContext("2d");
 
 const regs = document.querySelector("#regs");
+const lcdBufferOutput = document.querySelector("#lcdBufferOutput");
 const step = document.querySelector("#step");
 const reset = document.querySelector("#reset");
 const trace = document.querySelector("#trace");
@@ -137,6 +146,34 @@ function paintPixels(context, pixels, width, height, offset=0) {
 
 function hex(value, digits=2) {
   return Number(value).toString(16).toUpperCase().padStart(digits, "0");
+}
+
+function drawLCDBufferDiagnostics() {
+  const d = emu.getLCDBufferDiagnostics();
+
+  const rows = [];
+
+  for (let row = 0; row < 32; row++) {
+    const bytes = d.bytes.slice(row * 12, row * 12 + 12);
+    rows.push(
+      "Zeile " + row.toString().padStart(2, "0") + ": " +
+      bytes.map(v => hex(v)).join(" ")
+    );
+  }
+
+  lcdBufferOutput.textContent =
+    "LCD-RAM-STATISTIK\n" +
+    "=================\n" +
+    "Speichersegment: 0\n" +
+    "Startadresse: 80E0H\n" +
+    "Bilddatenbytes: 384\n" +
+    "Nicht-null-Bytes: " + d.nonzeroBytes + " von 384\n" +
+    "Aktive Bits/Pixel: " + d.activePixels + " von 3072\n" +
+    "Leere Bytes: " + (384 - d.nonzeroBytes) + "\n\n" +
+    "ROHDATEN (HEX)\n" +
+    "==============\n" +
+    rows.join("\n") +
+    "\n\nHinweis: Ein gesetztes Bit wird hier als aktives Pixel gezählt.";
 }
 
 function draw() {
@@ -204,22 +241,24 @@ function draw() {
     (r.lastWriteSuccess ? "Ja" : "Nein / nicht bestätigt") + "\n" +
     "(Größe 0 bedeutet: kein Schreibzugriff im letzten Schritt.)\n" +
 
-    "\nLCD-Diagnose:\n" +
+    "\nBisherige LCD-Diagnose:\n" +
     "LCD-Schreibzugriffe: " + r.lcdWrites + "\n" +
     "SFR-Schreibzugriffe: " + r.sfrWrites + "\n" +
     "Größter SFR-Schreibwert: " + r.sfrMaxValue +
     " (0x" + hex(r.sfrMaxValue) + ")\n" +
     "Aktive SFR-Pixel: " + r.sfrActivePixels + "\n" +
 
-    "\nLCD-RAM (384 Bytes, 12 pro Zeile):\n" +
+    "\nBisheriger LCD-RAM (SFR):\n" +
     r.lcdRamBytes.map((v, i) =>
       hex(v) + ((i % 12 === 11) ? "\n" : " ")
     ).join("") +
 
-    "\nLCD-Puffer-Bytes:\n" +
+    "\nBisheriger LCD-Puffer:\n" +
     r.lcdBytes.map((v, i) =>
       hex(v) + ((i % 12 === 11) ? "\n" : " ")
     ).join("");
+
+  drawLCDBufferDiagnostics();
 }
 
 function analyzeTrace(entries) {
