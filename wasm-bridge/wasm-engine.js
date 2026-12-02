@@ -55,6 +55,17 @@ export async function createFx5800P({
     );
   }
 
+  function getLCDBufferDiagnostics() {
+    return {
+      bytes: Array.from(
+        { length: 384 },
+        (_, i) => Module._fx_lcd_buffer_byte(i)
+      ),
+      nonzeroBytes: Module._fx_lcd_buffer_nonzero_bytes(),
+      activePixels: Module._fx_lcd_buffer_active_pixels()
+    };
+  }
+
   return {
     module: Module,
 
@@ -130,11 +141,15 @@ export async function createFx5800P({
       );
     },
 
+    getLCDBufferDiagnostics,
+
     getRegisters() {
       const gpRegisters = Array.from(
         { length: 16 },
         (_, i) => Module._fx_gp_register(i)
       );
+
+      const lcdBuffer = getLCDBufferDiagnostics();
 
       return {
         pc: Module._fx_pc(),
@@ -168,6 +183,10 @@ export async function createFx5800P({
         sfrWrites: Module._fx_sfr_writes(),
         sfrMaxValue: Module._fx_sfr_max_value(),
         sfrActivePixels: Module._fx_lcd_sfr_active_pixels(),
+
+        lcdBufferBytes: lcdBuffer.bytes,
+        lcdBufferNonzeroBytes: lcdBuffer.nonzeroBytes,
+        lcdBufferActivePixels: lcdBuffer.activePixels,
 
         lastWriteAddress: Module._fx_last_write_address(),
         lastWriteSize: Module._fx_last_write_size(),
