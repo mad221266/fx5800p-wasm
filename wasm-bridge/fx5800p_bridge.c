@@ -72,8 +72,8 @@ static void clear_lcd_diagnostics(void) {
 }
 
 /*
- * Original FX-5800P display buffer:
- * Datenspeicher Segment 0, Startadresse 0x80E0.
+ * Zusätzlicher FX-5800P-Bildpuffer:
+ * Segment 0, Startadresse 0x80E0.
  * 32 Zeilen mit jeweils 12 Nutzbytes.
  * Der Abstand zwischen den Zeilen beträgt 0x10 Bytes.
  */
@@ -88,7 +88,6 @@ static void refresh_lcd_from_ram(void) {
                     (value & (1u << (7u - b))) ? 3 : 0;
 
                 lcd[y][byte_x * 8u + b] = pixel;
-                lcd_sfr[y][byte_x * 8u + b] = pixel;
             }
         }
     }
@@ -102,6 +101,49 @@ static uint8_t write_dsr(uint16_t addr, uint8_t value) {
 
 static uint8_t sfr_store(uint16_t addr, uint8_t value) {
     (void)addr;
+    return value;
+}
+
+/*
+ * Originaler FX-5800P-LCD-Schreib-Handler.
+ *
+ * Das Originalprojekt verwendet:
+ * y = (addr - 0x800) / 0x10
+ * x = ((addr - 0x800) % 0x10) * 8
+ *
+ * Jedes SFR-Datenbyte steuert acht horizontale Pixel.
+ * Die Bits werden vom höchstwertigen zum niedrigstwertigen
+ * Bit verarbeitet.
+ */
+static uint8_t lcd_write_sfr(uint16_t addr, uint8_t value) {
+    if (addr < 0x0800 || addr >= 0x0a00) {
+        return value;
+    }
+
+    unsigned relative = (unsigned)addr - 0x0800u;
+    unsigned row = relative / 0x10u;
+    unsigned byte_col = relative % 0x10u;
+
+    if (row >= 32u || byte_col >= 12u) {
+        return value;
+    }
+
+    unsigned x = byte_col * 8u;
+
+    for (unsigned bit = 0; bit < 8u; ++bit) {
+        uint8_t pixel =
+            (value & (1u << (7u - bit))) ? 3u : 0u;
+
+        lcd_sfr[row][x + bit] = pixel;
+    }
+
+    lcd_write_count++;
+    sfr_write_count++;
+
+    if (value > sfr_max_value) {
+        sfr_max_value = value;
+    }
+
     return value;
 }
 
@@ -203,6 +245,20 @@ int fx_init(
     cfg.sfr_write[0x40] = sfr_store;
     cfg.sfr_write[0x46] = keep_four;
 
+    /*
+     * LCD-Schreib-Handler wie im Original:
+     * 32 Zeilen, 12 Datenbytes pro Zeile,
+     * Zeilenabstand 0x10.
+     */
+    for (unsigned row = 0; row < 32u; ++row) {
+        for (unsigned col = 0; col < 12u; ++col) {
+            unsigned sfr_addr =
+                0x0800u + row * 0x10u + col;
+
+            cfg.sfr_write[sfr_addr] = lcd_write_sfr;
+        }
+    }
+
     cfg.sfr_write[0x30] = mask_3_bits;
     cfg.sfr_write[0x31] = mask_3_bits;
     cfg.sfr_write[0x32] = mask_5_bits;
@@ -225,7 +281,6 @@ void fx_step(uint32_t count) {
     }
 }
 
-/* Automatische CPU-Schritt-Aufzeichnung. */
 uint32_t fx_trace_run(uint32_t count) {
     if (count > FX_TRACE_MAX) {
         count = FX_TRACE_MAX;
@@ -257,11 +312,7 @@ uint32_t fx_trace_run(uint32_t count) {
         entry->value[7] = core.regs.ea;
         entry->value[8] = read_reg_er(&core, 2);
 
-        /*
-         * CPU-Speicherzugriffe zuerst sichern.
-         * Das spätere Auslesen des LCD-Puffers darf diese
-         * Metadaten nicht überschreiben.
-         */
+        /* CPU-Speicherzugriffe zuerst sichern. */
         entry->value[9] = core.last_read;
         entry->value[10] = core.last_read_size;
         entry->value[11] = core.last_read_success ? 1 : 0;
@@ -270,10 +321,6 @@ uint32_t fx_trace_run(uint32_t count) {
         entry->value[13] = core.last_write_size;
         entry->value[14] = core.last_write_success ? 1 : 0;
 
-        /*
-         * Den gerade beschriebenen Speicherinhalt zurücklesen.
-         * Der Wert wird in zwei 32-Bit-Hälften gespeichert.
-         */
         uint64_t write_value = 0;
 
         if (core.last_write_success &&
@@ -305,9 +352,6 @@ uint32_t fx_trace_run(uint32_t count) {
 
         trace_count++;
 
-        /*
-         * LCD erst nach dem Sichern der CPU-Zugriffe lesen.
-         */
         refresh_lcd_from_ram();
     }
 
@@ -456,7 +500,6 @@ uint32_t fx_last_write_success(void) {
     return core.last_write_success ? 1 : 0;
 }
 
-/* Kompatibilitätsfunktion: liefert jetzt echte LCD-RAM-Bytes. */
 uint32_t fx_lcd_ram_byte(uint32_t index) {
     if (index >= 384) return 0;
 
@@ -500,12 +543,6 @@ uint32_t fx_last_read_success(void) {
     return core.last_read_success ? 1 : 0;
 }
 
-/*
- * FX-5800P display RAM:
- * 32 Zeilen, je 12 verwendete Bytes.
- * Zeilenabstand 0x10 Bytes.
- * Segment 0, Startadresse 0x80E0.
- */
 uint32_t fx_lcd_buffer_byte(uint32_t index) {
     if (index >= 384) return 0;
 
