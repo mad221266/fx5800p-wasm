@@ -48,6 +48,13 @@ export async function createFx5800P({
   const width = Module._fx_lcd_width();
   const height = Module._fx_lcd_height();
 
+  function combineRegisterBytes(registers, index) {
+    return (
+      (registers[index] & 0xff) |
+      ((registers[(index + 1) & 15] & 0xff) << 8)
+    );
+  }
+
   return {
     module: Module,
 
@@ -80,6 +87,11 @@ export async function createFx5800P({
         const value = (field) =>
           Module._fx_trace_value(i, field);
 
+        const registers = Array.from(
+          { length: 16 },
+          (_, reg) => value(15 + reg)
+        );
+
         entries.push({
           pcBefore: value(0),
           instruction: value(1),
@@ -100,10 +112,11 @@ export async function createFx5800P({
           writeSize: value(13),
           writeSuccess: value(14),
 
-          registers: Array.from(
-            { length: 16 },
-            (_, reg) => value(15 + reg)
-          )
+          registers,
+
+          r6: registers[6],
+          er4: combineRegisterBytes(registers, 4),
+          fp: combineRegisterBytes(registers, 14)
         });
       }
 
@@ -118,6 +131,11 @@ export async function createFx5800P({
     },
 
     getRegisters() {
+      const gpRegisters = Array.from(
+        { length: 16 },
+        (_, i) => Module._fx_gp_register(i)
+      );
+
       return {
         pc: Module._fx_pc(),
         nextInstruction: Module._fx_next_instruction(),
@@ -125,10 +143,11 @@ export async function createFx5800P({
         dsr: Module._fx_dsr(),
         psw: Module._fx_psw(),
 
-        gpRegisters: Array.from(
-          { length: 16 },
-          (_, i) => Module._fx_gp_register(i)
-        ),
+        gpRegisters,
+
+        r6: gpRegisters[6],
+        er4: combineRegisterBytes(gpRegisters, 4),
+        fp: combineRegisterBytes(gpRegisters, 14),
 
         ea: Module._fx_ea(),
         er2: Module._fx_er2(),
