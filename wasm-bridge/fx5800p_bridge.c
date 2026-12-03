@@ -213,56 +213,63 @@ static void update_keyboard(void) {
     cfg.sfr[0x40] = ki;
 }
 
-/*
- * Interrupt-Verarbeitung nach dem Originalemulator.
- *
- * Der Originalcode prüft SFR 14H und 15H.
- * Interrupt-Level 2 wird für den WDT-Vektor 08H
- * verwendet. Die Freigabeprüfung wird entsprechend
- * der Originalimplementierung übernommen.
- */
-static void check_interrupts(void) {
+/* Liefert wie find_bit() im Original das niedrigste gesetzte Bit. */
+static uint8_t find_lowest_set_bit(uint8_t value) {
+    for (uint8_t bit = 0; bit < 8; ++bit) {
+        if (value & (1u << bit)) {
+            return bit;
+        }
+    }
+
+    return 0;
+}
+
+static const struct fx_interrupt *find_interrupt(
+    uint8_t sfr,
+    uint8_t bit
+) {
     for (unsigned i = 0;
          i < sizeof(interrupt_table) / sizeof(interrupt_table[0]);
          ++i) {
-
-        const struct fx_interrupt *irq = &interrupt_table[i];
-
-        if ((cfg.sfr[irq->sfr] & (1u << irq->bit)) == 0) {
-            continue;
+        if (interrupt_table[i].sfr == sfr &&
+            interrupt_table[i].bit == bit) {
+            return &interrupt_table[i];
         }
+    }
 
-        bool enabled = true;
+    return NULL;
+}
 
-        if (irq->enable_sfr != 0xff) {
-            enabled =
-                (cfg.sfr[irq->enable_sfr] &
-                 (1u << irq->enable_bit)) != 0;
-        }
+/*
+ * Entspricht raise_int() im Originalemulator.
+ */
+static void raise_interrupt(uint8_t irq_sfr, uint8_t bit) {
+    const struct fx_interrupt *irq =
+        find_interrupt(irq_sfr, bit);
 
-        if (!enabled) {
-            continue;
-        }
+    if (irq == NULL) {
+        return;
+    }
 
-        uint8_t level = (irq->vector == 0x08) ? 2 : 1;
+    bool cond = true;
 
-        /*
-         * Diese Freigabebedingung entspricht dem
-         * Originalcode in main.py.
-         */
-        uint8_t mie = (level == 1)
-            ? (uint8_t)(level & (1u << 3))
-            : 1;
+    if (irq->enable_sfr != 0xff) {
+        cond =
+            (cfg.sfr[irq->enable_sfr] &
+             (1u << irq->enable_bit)) != 0;
+    }
 
-        bool priority_ok =
-            ((core.regs.psw & 3) >= level) || (level == 2);
+    uint8_t level = (irq->vector == 0x08) ? 2 : 1;
 
-        if (!priority_ok || !mie) {
-            continue;
-        }
+    uint8_t mie = (level == 1)
+        ? (uint8_t)(level & (1u << 3))
+        : 1;
 
-        cfg.sfr[irq->sfr] &=
-            (uint8_t)~(1u << irq->bit);
+    bool priority_ok =
+        ((core.regs.psw & 3) >= level) || (level == 2);
+
+    if (cond && priority_ok && mie) {
+        cfg.sfr[irq_sfr] &= (uint8_t)~(1u << bit);
 
         core.regs.elr[level - 1] = core.regs.pc;
         core.regs.ecsr[level - 1] = core.regs.csr;
@@ -285,6 +292,25 @@ static void check_interrupts(void) {
         );
 
         int_timer = 2;
+    }
+}
+
+/*
+ * Entspricht check_ints() im Original:
+ * Für den FX-5800P werden nur SFR 14H und 15H geprüft.
+ * Pro Register wird genau ein niedrigstes gesetztes Bit
+ * an raise_int() übergeben.
+ */
+static void check_interrupts(void) {
+    for (uint8_t irq = 0x14; irq < 0x16; ++irq) {
+        uint8_t pending = cfg.sfr[irq];
+
+        if (pending == 0) {
+            continue;
+        }
+
+        uint8_t bit = find_lowest_set_bit(pending);
+        raise_interrupt(irq, bit);
     }
 }
 
