@@ -41,6 +41,7 @@ static uint8_t *rom_buf, *flash_buf;
 
 static uint8_t lcd[32][96];
 static uint8_t lcd_sfr[32][96];
+static uint8_t lcd_ram[32][96];
 
 static uint32_t lcd_write_count;
 static uint32_t sfr_write_count;
@@ -65,6 +66,7 @@ static uint32_t read_lcd_byte(unsigned row, unsigned col) {
 static void clear_lcd_diagnostics(void) {
     memset(lcd, 0, sizeof(lcd));
     memset(lcd_sfr, 0, sizeof(lcd_sfr));
+    memset(lcd_ram, 0, sizeof(lcd_ram));
 
     lcd_write_count = 0;
     sfr_write_count = 0;
@@ -76,6 +78,9 @@ static void clear_lcd_diagnostics(void) {
  * Segment 0, Startadresse 0x80E0.
  * 32 Zeilen mit jeweils 12 Nutzbytes.
  * Der Abstand zwischen den Zeilen beträgt 0x10 Bytes.
+ *
+ * Dieser Puffer wird getrennt von der eigentlichen
+ * LCD-Pixelmatrix gehalten.
  */
 static void refresh_lcd_from_ram(void) {
     for (unsigned y = 0; y < 32; ++y) {
@@ -87,7 +92,7 @@ static void refresh_lcd_from_ram(void) {
                 uint8_t pixel =
                     (value & (1u << (7u - b))) ? 3 : 0;
 
-                lcd[y][byte_x * 8u + b] = pixel;
+                lcd_ram[y][byte_x * 8u + b] = pixel;
             }
         }
     }
@@ -107,7 +112,6 @@ static uint8_t sfr_store(uint16_t addr, uint8_t value) {
 /*
  * Originaler FX-5800P-LCD-Schreib-Handler.
  *
- * Das Originalprojekt verwendet:
  * y = (addr - 0x800) / 0x10
  * x = ((addr - 0x800) % 0x10) * 8
  *
@@ -135,6 +139,7 @@ static uint8_t lcd_write_sfr(uint16_t addr, uint8_t value) {
             (value & (1u << (7u - bit))) ? 3u : 0u;
 
         lcd_sfr[row][x + bit] = pixel;
+        lcd[row][x + bit] = pixel;
     }
 
     lcd_write_count++;
@@ -225,7 +230,10 @@ int fx_init(
 
     cfg.hwid = 2;
     cfg.real_hw = false;
-    cfg.ko_mode = false;
+
+    /* Entspricht der Originalkonfiguration für den FX-5800P. */
+    cfg.ko_mode = true;
+
     cfg.sample = false;
     cfg.is_5800p = true;
     cfg.pd_value = 0;
