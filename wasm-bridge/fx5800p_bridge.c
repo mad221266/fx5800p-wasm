@@ -223,9 +223,7 @@ static uint8_t find_lowest_set_bit(uint8_t value) {
 
     return 0;
 }
-for (unsigned addr = 0x41; addr <= 0x44; ++addr) {
-    cfg.sfr_write[addr] = sfr_store;
-}
+
 static const struct fx_interrupt *find_interrupt(
     uint8_t sfr,
     uint8_t bit
@@ -398,6 +396,11 @@ int fx_init(
 
     cfg.sfr_write[0] = write_dsr;
     cfg.sfr_write[0x40] = sfr_store;
+
+    for (unsigned addr = 0x41; addr <= 0x44; ++addr) {
+        cfg.sfr_write[addr] = sfr_store;
+    }
+
     cfg.sfr_write[0x46] = keep_four;
 
     for (unsigned row = 0; row < 32u; ++row) {
