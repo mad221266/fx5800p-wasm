@@ -49,8 +49,46 @@ static uint32_t sfr_max_value;
 
 static bool pressed[8][8];
 
+/* Entspricht dem int_timer des Originalemulators. */
+static uint8_t int_timer;
+
 static struct fx_trace_entry trace_buffer[FX_TRACE_MAX];
 static uint32_t trace_count;
+
+struct fx_interrupt {
+    uint8_t sfr;
+    uint8_t bit;
+    uint8_t vector;
+    uint8_t enable_sfr;
+    uint8_t enable_bit;
+};
+
+/*
+ * Interrupt-Tabelle des Originalemulators für
+ * Hardware-ID 2 / FX-5800P.
+ *
+ * enable_sfr = 0xff bedeutet: keine zusätzliche
+ * Freigabebit-Prüfung.
+ */
+static const struct fx_interrupt interrupt_table[] = {
+    {0x14, 0, 0x08, 0xff, 0},
+    {0x14, 1, 0x0a, 0x10, 1},
+    {0x14, 2, 0x0c, 0x10, 2},
+    {0x14, 3, 0x0e, 0x10, 3},
+    {0x14, 4, 0x10, 0x10, 4},
+    {0x14, 5, 0x12, 0x10, 5},
+    {0x14, 6, 0x14, 0x10, 6},
+    {0x14, 7, 0x16, 0x10, 7},
+
+    {0x15, 0, 0x18, 0x11, 0},
+    {0x15, 1, 0x1a, 0x11, 1},
+    {0x15, 2, 0x1c, 0x11, 2},
+    {0x15, 3, 0x1e, 0x11, 3},
+    {0x15, 4, 0x20, 0x11, 4},
+    {0x15, 5, 0x22, 0x11, 5},
+    {0x15, 6, 0x24, 0x11, 6},
+    {0x15, 7, 0x26, 0x11, 7}
+};
 
 static uint32_t read_lcd_byte(unsigned row, unsigned col) {
     if (row >= 32 || col >= 12) return 0;
@@ -74,13 +112,10 @@ static void clear_lcd_diagnostics(void) {
 }
 
 /*
- * Zusätzlicher FX-5800P-Bildpuffer:
+ * FX-5800P-LCD-RAM:
  * Segment 0, Startadresse 0x80E0.
  * 32 Zeilen mit jeweils 12 Nutzbytes.
- * Der Abstand zwischen den Zeilen beträgt 0x10 Bytes.
- *
- * Dieser Puffer wird getrennt von der eigentlichen
- * LCD-Pixelmatrix gehalten.
+ * Zeilenabstand 0x10 Bytes.
  */
 static void refresh_lcd_from_ram(void) {
     for (unsigned y = 0; y < 32; ++y) {
@@ -109,16 +144,6 @@ static uint8_t sfr_store(uint16_t addr, uint8_t value) {
     return value;
 }
 
-/*
- * Originaler FX-5800P-LCD-Schreib-Handler.
- *
- * y = (addr - 0x800) / 0x10
- * x = ((addr - 0x800) % 0x10) * 8
- *
- * Jedes SFR-Datenbyte steuert acht horizontale Pixel.
- * Die Bits werden vom höchstwertigen zum niedrigstwertigen
- * Bit verarbeitet.
- */
 static uint8_t lcd_write_sfr(uint16_t addr, uint8_t value) {
     if (addr < 0x0800 || addr >= 0x0a00) {
         return value;
@@ -168,8 +193,13 @@ static uint8_t mask_5_bits(uint16_t addr, uint8_t value) {
     return value & 0x1f;
 }
 
+/*
+ * Tastaturabfrage wie im Original:
+ * Im normalen ko_mode wird KO aus SFR 44H invertiert.
+ * Das Ergebnis wird in SFR 40H abgelegt.
+ */
 static void update_keyboard(void) {
-    uint8_t ko = cfg.sfr[0x46];
+    uint8_t ko = cfg.sfr[0x44] ^ 0xff;
     uint8_t ki = 0xff;
 
     for (unsigned row = 0; row < 8; ++row) {
@@ -183,11 +213,102 @@ static void update_keyboard(void) {
     cfg.sfr[0x40] = ki;
 }
 
+/*
+ * Interrupt-Verarbeitung nach dem Originalemulator.
+ *
+ * Der Originalcode prüft SFR 14H und 15H.
+ * Interrupt-Level 2 wird für den WDT-Vektor 08H
+ * verwendet. Die Freigabeprüfung wird entsprechend
+ * der Originalimplementierung übernommen.
+ */
+static void check_interrupts(void) {
+    for (unsigned i = 0;
+         i < sizeof(interrupt_table) / sizeof(interrupt_table[0]);
+         ++i) {
+
+        const struct fx_interrupt *irq = &interrupt_table[i];
+
+        if ((cfg.sfr[irq->sfr] & (1u << irq->bit)) == 0) {
+            continue;
+        }
+
+        bool enabled = true;
+
+        if (irq->enable_sfr != 0xff) {
+            enabled =
+                (cfg.sfr[irq->enable_sfr] &
+                 (1u << irq->enable_bit)) != 0;
+        }
+
+        if (!enabled) {
+            continue;
+        }
+
+        uint8_t level = (irq->vector == 0x08) ? 2 : 1;
+
+        /*
+         * Diese Freigabebedingung entspricht dem
+         * Originalcode in main.py.
+         */
+        uint8_t mie = (level == 1)
+            ? (uint8_t)(level & (1u << 3))
+            : 1;
+
+        bool priority_ok =
+            ((core.regs.psw & 3) >= level) || (level == 2);
+
+        if (!priority_ok || !mie) {
+            continue;
+        }
+
+        cfg.sfr[irq->sfr] &=
+            (uint8_t)~(1u << irq->bit);
+
+        core.regs.elr[level - 1] = core.regs.pc;
+        core.regs.ecsr[level - 1] = core.regs.csr;
+        core.regs.epsw[level - 1] = core.regs.psw;
+
+        if (level == 2) {
+            core.regs.psw &= 0xfc;
+        } else {
+            core.regs.psw &= 0xf4;
+        }
+
+        core.regs.psw |= level;
+
+        core.regs.csr = 0;
+        core.regs.pc = read_mem_code(
+            &core,
+            0,
+            irq->vector,
+            2
+        );
+
+        int_timer = 2;
+    }
+}
+
+/*
+ * Wird nach jedem normalen CPU-Schritt aufgerufen.
+ * Die Sperrzeit entspricht dem int_timer im Original.
+ */
+static void update_interrupts(void) {
+    if (int_timer == 0) {
+        check_interrupts();
+    }
+
+    if (int_timer != 0) {
+        int_timer--;
+    }
+}
+
 static void reset_fx_core(void) {
     u8_reset(&core);
     write_mem_data(&core, 4, 0x7ffe, 2, 0x44ff);
 
     memset(pressed, 0, sizeof(pressed));
+    int_timer = 0;
+
     update_keyboard();
 
     clear_lcd_diagnostics();
@@ -227,13 +348,11 @@ int fx_init(
 
     clear_lcd_diagnostics();
     trace_count = 0;
+    int_timer = 0;
 
     cfg.hwid = 2;
     cfg.real_hw = false;
-
-    /* Entspricht der Originalkonfiguration für den FX-5800P. */
     cfg.ko_mode = true;
-
     cfg.sample = false;
     cfg.is_5800p = true;
     cfg.pd_value = 0;
@@ -253,11 +372,6 @@ int fx_init(
     cfg.sfr_write[0x40] = sfr_store;
     cfg.sfr_write[0x46] = keep_four;
 
-    /*
-     * LCD-Schreib-Handler wie im Original:
-     * 32 Zeilen, 12 Datenbytes pro Zeile,
-     * Zeilenabstand 0x10.
-     */
     for (unsigned row = 0; row < 32u; ++row) {
         for (unsigned col = 0; col < 12u; ++col) {
             unsigned sfr_addr =
@@ -285,6 +399,7 @@ void fx_step(uint32_t count) {
     for (uint32_t i = 0; i < count; ++i) {
         core_step(&cfg, &core);
         update_keyboard();
+        update_interrupts();
         refresh_lcd_from_ram();
     }
 }
@@ -312,6 +427,7 @@ uint32_t fx_trace_run(uint32_t count) {
 
         core_step(&cfg, &core);
         update_keyboard();
+        update_interrupts();
 
         entry->value[3] = core.regs.pc;
         entry->value[4] = core.regs.csr;
@@ -320,7 +436,6 @@ uint32_t fx_trace_run(uint32_t count) {
         entry->value[7] = core.regs.ea;
         entry->value[8] = read_reg_er(&core, 2);
 
-        /* CPU-Speicherzugriffe zuerst sichern. */
         entry->value[9] = core.last_read;
         entry->value[10] = core.last_read_size;
         entry->value[11] = core.last_read_success ? 1 : 0;
@@ -334,6 +449,7 @@ uint32_t fx_trace_run(uint32_t count) {
         if (core.last_write_success &&
             core.last_write_size > 0 &&
             core.last_write_size <= 8) {
+
             uint8_t write_segment =
                 (uint8_t)(core.last_write >> 16);
 
