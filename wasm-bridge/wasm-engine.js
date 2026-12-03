@@ -44,10 +44,6 @@ export async function createFx5800P({
     );
   }
 
-  const lcdPtr = Module._fx_lcd_ptr();
-  const width = Module._fx_lcd_width();
-  const height = Module._fx_lcd_height();
-
   function combineRegisterBytes(registers, index) {
     return (
       (registers[index] & 0xff) |
@@ -64,6 +60,26 @@ export async function createFx5800P({
       nonzeroBytes: Module._fx_lcd_buffer_nonzero_bytes(),
       activePixels: Module._fx_lcd_buffer_active_pixels()
     };
+  }
+
+  function readLCD() {
+    const bytes = getLCDBufferDiagnostics().bytes;
+    const pixels = new Uint8Array(96 * 32);
+
+    for (let row = 0; row < 32; row++) {
+      for (let byteColumn = 0; byteColumn < 12; byteColumn++) {
+        const value = bytes[row * 12 + byteColumn];
+
+        for (let bit = 0; bit < 8; bit++) {
+          const pixelIndex = row * 96 + byteColumn * 8 + bit;
+          const mask = 1 << (7 - bit);
+
+          pixels[pixelIndex] = (value & mask) ? 3 : 0;
+        }
+      }
+    }
+
+    return pixels;
   }
 
   return {
@@ -140,12 +156,7 @@ export async function createFx5800P({
       return entries;
     },
 
-    readLCD() {
-      return Module.HEAPU8.slice(
-        lcdPtr,
-        lcdPtr + width * height
-      );
-    },
+    readLCD,
 
     getLCDBufferDiagnostics,
 
@@ -222,6 +233,6 @@ export async function createFx5800P({
       return Module.HEAPU8.slice(ptr, ptr + size);
     },
 
-    dimensions: { width, height }
+    dimensions: { width: 96, height: 32 }
   };
 }
